@@ -124,7 +124,7 @@ function buildHtmlTemplate(
   doctorTitle: string,
   isGynae: boolean
 ) {
-  const docName = data.doctorName || (isGynae ? "Dr. Nitin Bhalme" : "Dr. Nitin Bhalme");
+  const docName = data.doctorName || (isGynae ? "Dr. Swati Gandhi" : "Dr. Rajesh Gandhi");
   const v = data.vitals || {};
   const patientRefClean = data.referenceNumber ? data.referenceNumber.replace(/^CH/i, "CRX") : "CRX";
 
@@ -134,8 +134,8 @@ function buildHtmlTemplate(
   if (v.edd) obsDetails.push(`<strong>EDD:</strong> ${v.edd}`);
   if (v.gestational_age) obsDetails.push(`<strong>Gestational Age:</strong> ${v.gestational_age}`);
 
-  const bhalmeLogoSrc = "https://raw.githubusercontent.com/Nityom/Bhalme-Nursing-Home/main/public/bhalme_logo.svg";
-  const svasthLogoSrc = "https://raw.githubusercontent.com/Nityom/Bhalme-Nursing-Home/main/public/Svaasth_logo.png";
+  const bhalmeLogoSrc = "https://raw.githubusercontent.com/Nityom/Svaasth-trial/main/public/bhalme_logo.svg";
+  const svasthLogoSrc = "https://raw.githubusercontent.com/Nityom/Svaasth-trial/main/public/Svaasth_logo.png";
 
   return `<!DOCTYPE html>
 <html>
@@ -147,7 +147,7 @@ function buildHtmlTemplate(
 <body style="margin: 0; padding: 20px 10px; background-color: #f8fafc; font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #1e293b; line-height: 1.6; -webkit-font-smoothing: antialiased;">
   
   <div style="display:none;font-size:1px;color:#f8fafc;line-height:1px;max-height:0px;max-width:0px;opacity:0;overflow:hidden;">
-    Digital Prescription issued for ${data.patientName} (${patientRefClean}) from Bhalme Nursing Home. Official prescription PDF attached.
+    Digital Prescription issued for ${data.patientName} (${patientRefClean}) from Gandhi Hospital. Official prescription PDF attached.
   </div>
 
   <div style="max-width: 600px; margin: 0 auto; background-color: #ffffff; border: 1px solid #e2e8f0; border-radius: 12px; overflow: hidden; box-shadow: 0 4px 12px rgba(0,0,0,0.03);">
@@ -157,10 +157,10 @@ function buildHtmlTemplate(
       <table width="100%" cellpadding="0" cellspacing="0" border="0">
         <tr>
           <td style="vertical-align: middle;">
-            <img src="${bhalmeLogoSrc}" alt="Bhalme Nursing Home" style="height: 58px; width: auto; max-width: 175px; display: block;" />
+            <img src="${bhalmeLogoSrc}" alt="Gandhi Hospital" style="height: 58px; width: auto; max-width: 175px; display: block;" />
           </td>
           <td style="text-align: right; vertical-align: middle;">
-            <div style="font-size: 14px; font-weight: 800; color: #0f172a; letter-spacing: -0.2px;">BHALME NURSING HOME</div>
+            <div style="font-size: 14px; font-weight: 800; color: #0f172a; letter-spacing: -0.2px;">GANDHI HOSPITAL</div>
             <div style="font-size: 11px; color: #64748b; margin-top: 1px;">Hospital</div>
             <div style="font-size: 10.5px; color: #64748b; margin-top: 1px;">Aarti Chowk, Nagpur Rd, Wardha</div>
             <div style="font-size: 11px; color: #7B1828; font-weight: 700; margin-top: 2px;">Ph: 07152-255795 • 9373280505</div>
@@ -176,7 +176,7 @@ function buildHtmlTemplate(
     <div style="padding: 24px; font-size: 15px; line-height: 1.7; color: #334155;">
       <p style="margin: 0 0 16px 0;">Dear <strong>${data.patientName}</strong>,</p>
 
-      <p style="margin: 0 0 16px 0;">Thank you for visiting Bhalme Nursing Home.</p>
+      <p style="margin: 0 0 16px 0;">Thank you for visiting Gandhi Hospital.</p>
 
       <p style="margin: 0 0 16px 0;">Please find attached your digital prescription issued by <strong>${docName}</strong> following your recent consultation.</p>
 
@@ -188,7 +188,7 @@ function buildHtmlTemplate(
 
       <div style="margin-top: 24px; padding-top: 16px; border-top: 1px solid #e2e8f0;">
         <p style="margin: 0 0 4px 0; color: #64748b; font-size: 14px;">Warm regards,</p>
-        <p style="margin: 0 0 2px 0; font-weight: 800; color: #0f172a; font-size: 15px;">Bhalme Nursing Home</p>
+        <p style="margin: 0 0 2px 0; font-weight: 800; color: #0f172a; font-size: 15px;">Gandhi Hospital</p>
         <p style="margin: 0 0 4px 0; font-weight: 700; color: #7B1828; font-size: 14px;">${docName}</p>
         <p style="margin: 0; font-weight: 600; color: #0d9488; font-size: 13px;">📞 07152-255795 | 9373280505</p>
       </div>
@@ -230,7 +230,7 @@ function buildHtmlTemplate(
 
     <!-- Clean Footer -->
     <div style="background-color: #f8fafc; border-top: 1px solid #e2e8f0; padding: 16px 24px; text-align: center; color: #94a3b8; font-size: 11px; line-height: 1.6;">
-      <div>Bhalme Nursing Home • Aarti Chowk, Nagpur Road, Wardha - 442001</div>
+      <div>Gandhi Hospital • Aarti Chowk, Nagpur Road, Wardha - 442001</div>
       <div>OPD Timings: Mon-Fri: 10:00 AM - 1:00 PM, 6:00 PM - 8:00 PM | Sunday Closed</div>
       <div style="margin-top: 6px; font-size: 11px; color: #64748b; font-weight: 600;">
         Powered by <strong style="color: #0d9488; font-weight: 800;">Svaasth-HMS</strong>
@@ -268,7 +268,7 @@ async function generatePrescriptionPdf(
   const lightBorderColor = rgb(0.85, 0.88, 0.92);
   const blackColor = rgb(0.05, 0.05, 0.05);
 
-  const rawBase = "https://raw.githubusercontent.com/Nityom/Bhalme-Nursing-Home/main/public";
+  const rawBase = "https://raw.githubusercontent.com/Nityom/Svaasth-trial/main/public";
 
   // Watermark
   const watermarkBytes = await fetchRemoteAsset(`${rawBase}/bhalme_logo.svg`);
@@ -335,7 +335,7 @@ async function generatePrescriptionPdf(
   }
 
   // Doctor Details
-  const docName = data.doctorName || (isGynae ? "Dr. Nitin Bhalme" : "Dr. Nitin Bhalme");
+  const docName = data.doctorName || (isGynae ? "Dr. Swati Gandhi" : "Dr. Rajesh Gandhi");
   const docTitleW = boldFont.widthOfTextAtSize(docName, 15);
   page.drawText(docName, {
     x: PAGE_W - MARGIN_X - docTitleW,
@@ -763,7 +763,7 @@ async function generatePrescriptionPdf(
     color: darkSlateColor,
   });
 
-  const isGynoEmail = /gyne|shillpa|shilpa|obs|maternity/i.test(docName || '');
+  const isGynoEmail = /gyne|swati|shillpa|shilpa|obs|maternity/i.test(docName || '');
   if (!isGynoEmail) {
     page.drawText("* Prescription is valid for 30 days only", {
       x: MARGIN_X,
@@ -819,7 +819,7 @@ async function generatePrescriptionPdf(
     color: darkSlateColor,
   });
 
-  const hospAddress = "Bhalme Nursing Home, Aarti Chowk, Nagpur Road, Wardha - 442001  |  Ph. : 07152-255795, Cell : 9373280505";
+  const hospAddress = "Gandhi Hospital, Aarti Chowk, Nagpur Road, Wardha - 442001  |  Ph. : 07152-255795, Cell : 9373280505";
   const haW = regularFont.widthOfTextAtSize(hospAddress, 6.8);
   page.drawText(hospAddress, {
     x: (PAGE_W - haW) / 2,
@@ -836,7 +836,7 @@ async function generatePrescriptionPdf(
     color: maroonColor,
   });
 
-  const svasthFooter = "Powered by Svaasth HMS • Bhalme Nursing Home EMR";
+  const svasthFooter = "Powered by Svaasth HMS • Gandhi Hospital EMR";
   const sfW = regularFont.widthOfTextAtSize(svasthFooter, 7);
   const svasthPdfBytes = await fetchRemoteAsset(`${rawBase}/Svaasth_logo.png`);
   if (svasthPdfBytes) {
@@ -892,36 +892,35 @@ export const sendPrescriptionEmail = action({
       throw new Error("Patient name is required");
     }
 
-    const docName = args.doctorName || "Dr. Nitin Bhalme";
+    const docName = args.doctorName || "Dr. Rajesh Gandhi";
     const isGynae =
-      docName.toLowerCase().includes("swati") ||
       docName.toLowerCase().includes("swati") ||
       docName.toLowerCase().includes("gynae");
 
     const doctorEmail = isGynae
-      ? "drnitinbhalme@gmail.com"
-      : "drnitinbhalme@gmail.com";
+      ? "drswatigandhi@gmail.com"
+      : "drrajeshgandhi@gmail.com";
     const doctorTitle = isGynae
       ? "M.B.B.S., M.D. - Consulting Gynecologist & Obstetrician"
       : "M.B.B.S., Dip.Ortho., DNB Ortho - Consulting Orthopaedic and Joint Replacement Surgeon";
-    const senderDisplayName = `${docName} (Bhalme Nursing Home)`;
+    const senderDisplayName = `${docName} (Gandhi Hospital)`;
 
     const patientRefClean = args.referenceNumber
       ? args.referenceNumber.replace(/^CH/i, "CRX")
       : "CRX";
-    const subject = `Prescription: ${args.patientName} (${patientRefClean}) - Bhalme Nursing Home`;
+    const subject = `Prescription: ${args.patientName} (${patientRefClean}) - Gandhi Hospital`;
 
     const html = buildHtmlTemplate(args, doctorEmail, doctorTitle, isGynae);
     const text = `Dear ${args.patientName},
 
-Thank you for visiting Bhalme Nursing Home.
+Thank you for visiting Gandhi Hospital.
 Please find attached your digital prescription issued by ${docName} following your recent consultation.
 The attached PDF contains your prescribed medications, dosage instructions, medical advice and follow-up details.
 Please keep this prescription for your records and refer to it when required.
 For any queries or assistance, feel free to contact us.
 
 Warm regards,
-Bhalme Nursing Home
+Gandhi Hospital
 ${docName}
 📞 07152-255795 | 9373280505
 

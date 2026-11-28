@@ -22,7 +22,7 @@ export type AuthUser = {
 };
 
 function buildOtpEmailHtml(otpCode: string, deliveryEmail: string, validityLabel: string, portalLabel: string): string {
-  const logoSrc = "https://www.bhalmenursinghome.com/images/logo.png";
+  const logoSrc = "https://raw.githubusercontent.com/Nityom/Svaasth-trial/main/public/Svaasth_logo.png";
   const digitBoxStyle =
     "display:inline-block;width:52px;height:62px;line-height:62px;" +
     "background:#ffffff;border:1.5px solid rgba(0,119,182,0.18);border-radius:12px;" +
@@ -138,7 +138,7 @@ function getBootstrapAccounts(): BootstrapAccount[] {
   }
 
   // Staff account: fixed credentials, no delete/sales access (enforced by role).
-  const staffEmail = process.env.AUTH_STAFF_LOGIN_EMAIL || "staff@bhalmenursinghome.com";
+  const staffEmail = process.env.AUTH_STAFF_LOGIN_EMAIL || "staff@gandhihospital.com";
   const staffPassword = process.env.AUTH_STAFF_LOGIN_PASSWORD || "Staff@1234";
   accounts.push({
     email: normalizeEmail(staffEmail),

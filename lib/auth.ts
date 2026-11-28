@@ -13,7 +13,7 @@ export interface AuthUser {
 }
 
 const DEFAULT_ADMIN: AuthUser = {
-  email: "dr.nitin@bhalmenursinghome.com",
+  email: "drrajeshgandhi@gmail.com",
   role: "admin",
   name: "Dr. Rajesh Gandhi",
   loginAt: 0,
