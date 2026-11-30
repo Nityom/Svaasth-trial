@@ -458,6 +458,7 @@ export default function OPDManagementPage() {
     if (typeof window !== "undefined") {
       try {
         const saved = localStorage.getItem("bhalme_opd_doctor_filter");
+        if (saved === "All") return "All";
         if (saved && (saved.includes("Swati") || saved.includes("Swati"))) {
           return "Dr. Swati Gandhi";
         }
@@ -530,11 +531,11 @@ export default function OPDManagementPage() {
 
   const queueVisitTracking = useQuery(
     api.prescriptions.getQueueVisitTracking,
-    selectedQueueDate === todayStr && (queueUhids.length > 0 || queuePhones.length > 0)
+    (queueUhids.length > 0 || queuePhones.length > 0)
       ? {
           uhids: queueUhids,
           phones: queuePhones,
-          todayDate: todayStr,
+          todayDate: selectedQueueDate,
         }
       : "skip"
   );
@@ -702,8 +703,7 @@ export default function OPDManagementPage() {
 
     // Fallback: check past appointments for prior visit records
     if (allAppointments && Array.isArray(allAppointments)) {
-      const today = new Date();
-      today.setHours(0, 0, 0, 0);
+      const today = new Date(selectedQueueDate + "T00:00:00");
       for (const appt of allAppointments as any[]) {
         if (appt.date) {
           const apptDate = new Date(appt.date);
@@ -729,7 +729,7 @@ export default function OPDManagementPage() {
       prescriptionByPhone: byPhone,
       patientLastVisitMap: lastVisit,
     };
-  }, [queueVisitTracking, allAppointments]);
+  }, [queueVisitTracking, allAppointments, selectedQueueDate]);
 
   const formatVisitDate = (isoStr?: string) => {
     if (!isoStr) return "";
@@ -1763,7 +1763,10 @@ export default function OPDManagementPage() {
     });
 
     return [...list].sort((a, b) => {
-      // Descending order: new records / latest registrations first on top
+      const rank = (status: OPDQueueItem["status"]) => status === "Waiting" ? 0 : status === "Completed" || status === "Cancelled" ? 2 : 1;
+      const statusOrder = rank(a.status) - rank(b.status);
+      if (statusOrder !== 0) return statusOrder;
+      // Newest first within each status group.
       const timeA = new Date(a.registeredAt || 0).getTime();
       const timeB = new Date(b.registeredAt || 0).getTime();
       if (timeA !== timeB) return timeB - timeA;
@@ -1929,6 +1932,12 @@ export default function OPDManagementPage() {
           {(activeTab === "queue" || activeTab === "waitingQueue" || activeTab === "billingQueue") && (
             <div className="mb-1.5 flex h-8 flex-nowrap shrink-0 items-center gap-1 rounded-lg border border-slate-200 bg-white px-2 text-xs whitespace-nowrap self-end">
               <span className="font-medium text-slate-500 text-xs">Doctor:</span>
+              <button type="button" onClick={() => {
+                setSelectedDoctorFilter("All");
+                try { localStorage.setItem("bhalme_opd_doctor_filter", "All"); } catch {}
+              }} className={selectedDoctorFilter === "All" ? "h-6 rounded-md px-2.5 font-semibold bg-emerald-50 text-emerald-800 border border-emerald-300" : "h-6 rounded-md px-2.5 font-semibold text-slate-500 hover:bg-slate-50 border border-transparent"}>
+                All doctors
+              </button>
               {[
                 ["Dr. Rajesh Gandhi", "Dr. Rajesh Gandhi"],
                 ["Dr. Swati Gandhi", "Dr. Swati Gandhi"],
@@ -2274,6 +2283,8 @@ export default function OPDManagementPage() {
                               <span className="block text-xs font-bold text-slate-700">{formatVisitDate(lastVisitInfo.date)}</span>
                               <span className="text-[11px] text-slate-400">{lastVisitInfo.daysAgo === 1 ? "Yesterday" : `${lastVisitInfo.daysAgo} days ago`}</span>
                             </div>
+                          ) : !queueVisitTracking && (queueUhids.length > 0 || queuePhones.length > 0) ? (
+                            <span className="text-xs text-slate-500">Loading...</span>
                           ) : (
                             <span className="inline-flex items-center gap-1 rounded-full bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700 border border-emerald-100">
                               1st Visit

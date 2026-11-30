@@ -82,7 +82,7 @@ export const getOrCreatePatient = async (patient: Omit<Patient, 'id' | 'created_
     return formatPatient(newPatient!);
 }
 
-const PATIENTS_CACHE_KEY = 'bhalme_patients_cache_v1';
+const PATIENTS_CACHE_KEY = 'bhalme_patients_cache_all_v2';
 const PATIENTS_CACHE_TTL = 15 * 60 * 1000; // 15 minutes cache
 
 export const getPatients = async (forceRefresh = false): Promise<Patient[]> => {
@@ -97,7 +97,15 @@ export const getPatients = async (forceRefresh = false): Promise<Patient[]> => {
             }
         } catch {}
     }
-    const data = await convex.query(api.patients.list, {});
+    const data: any[] = [];
+    let cursor: string | null = null;
+    let isDone = false;
+    while (!isDone) {
+        const page: any = await convex.query(api.patients.listPage, { paginationOpts: { cursor, numItems: 100 } });
+        data.push(...page.page);
+        cursor = page.continueCursor;
+        isDone = page.isDone;
+    }
     const formatted = data.map(formatPatient);
     if (typeof window !== 'undefined') {
         try {
