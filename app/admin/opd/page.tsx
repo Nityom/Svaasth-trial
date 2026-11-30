@@ -522,7 +522,6 @@ export default function OPDManagementPage() {
     return Array.from(
       new Set(
         queue
-          .filter((q) => !q.uhid || !q.uhid.trim())
           .map((q) => (q.phone || "").replace(/\D/g, "").slice(-10))
           .filter((p) => p.length === 10)
       )
@@ -2232,7 +2231,7 @@ export default function OPDManagementPage() {
                       const lastVisitInfo =
                         (uhidNorm && patientLastVisitMap.get(uhidNorm)) ||
                         (phoneNorm && patientLastVisitMap.get(`${phoneNorm}_${itemCleanName}`)) ||
-                        (phoneNorm && patientLastVisitMap.get(phoneNorm));
+                        (!uhidNorm && phoneNorm && patientLastVisitMap.get(phoneNorm));
 
                       const entryTimeStr = formatEntryTime(
                         item.time,

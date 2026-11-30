@@ -1,5 +1,6 @@
 import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
+import { paginationOptsValidator } from "convex/server";
 
 /**
  * Helper to check if a text contains RCT or Crown keywords
@@ -461,6 +462,11 @@ export const list = query({
         const limit = args.limit || 100;
         return await ctx.db.query("prescriptions").order("desc").take(limit);
     },
+});
+
+export const listPage = query({
+    args: { paginationOpts: paginationOptsValidator },
+    handler: async (ctx, args) => ctx.db.query("prescriptions").order("desc").paginate(args.paginationOpts),
 });
 
 export const listByPatient = query({
