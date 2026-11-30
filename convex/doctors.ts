@@ -6,27 +6,27 @@ import { v } from "convex/values";
  */
 const DEFAULT_MAIN_DOCTORS = [
   {
-    name: "Dr. Nitin Bhalme",
+    name: "Dr. Rajesh Gandhi",
     doctor_type: "MAIN" as const,
     commission_percentage: undefined,
-    phone: "7385381369",
+    phone: "9917606732",
     status: "ACTIVE" as const,
     joining_date: "2024-01-01",
     signature_url: "",
-    notes: "Dermatology & Venereology (M.B.B.S., DVD | Reg. No. 077462)",
+    notes: "Orthopaedic & Joint Replacement Surgeon",
     first_visit_fee: 400,
     followup_fee: 300,
     followup_validity_days: 30,
   },
   {
-    name: "Dr. Minal Bhalme",
+    name: "Dr. Swati Gandhi",
     doctor_type: "MAIN" as const,
     commission_percentage: undefined,
-    phone: "7385381369",
+    phone: "9917606732",
     status: "ACTIVE" as const,
     joining_date: "2024-01-01",
     signature_url: "",
-    notes: "Obstetrics & Gynaecology (M.B.B.S., DGO | Reg. No. 081237)",
+    notes: "Gynecologist & Obstetrician",
     first_visit_fee: 200,
     followup_fee: 100,
     followup_validity_days: 10,
@@ -35,7 +35,7 @@ const DEFAULT_MAIN_DOCTORS = [
 
 function getDefaultDoctorFees(name: string) {
   const lower = (name || "").toLowerCase();
-  if (/gyne|minal|swati|shillpa|shilpa|obs|maternity/i.test(lower)) {
+  if (/gyne|swati|shillpa|shilpa|obs|maternity/i.test(lower)) {
     return { first_visit_fee: 200, followup_fee: 100, followup_validity_days: 10 };
   }
   return { first_visit_fee: 400, followup_fee: 300, followup_validity_days: 30 };

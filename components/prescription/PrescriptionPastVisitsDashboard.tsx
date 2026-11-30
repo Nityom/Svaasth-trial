@@ -95,7 +95,7 @@ export default function PrescriptionPastVisitsDashboard({
   onCreateNewVisit,
   onEditPastVisit,
   onCloseDashboard,
-  selectedDoctorName = 'Dr. Minal Bhalme',
+  selectedDoctorName = 'Dr. Swati Gandhi',
   handleDoctorSelect,
   availableDoctors = [],
   onOpenEmailModal,
@@ -256,9 +256,9 @@ export default function PrescriptionPastVisitsDashboard({
 
   const activeVitals = activeVisit?.vitals || {};
   const isGynae =
-    (selectedDoctorName || '').toLowerCase().includes('minal') ||
     (selectedDoctorName || '').toLowerCase().includes('swati') ||
-    (activeVisit?.doctor_name || '').toLowerCase().includes('minal') ||
+    (selectedDoctorName || '').toLowerCase().includes('swati') ||
+    (activeVisit?.doctor_name || '').toLowerCase().includes('swati') ||
     (activeVisit?.doctor_name || '').toLowerCase().includes('swati');
 
   return (

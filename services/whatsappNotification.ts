@@ -1,5 +1,5 @@
 /**
- * WhatsApp Notification Service for Bhalme Clinic Admin
+ * WhatsApp Notification Service for Gandhi Hospital Admin
  * Sends instant prescription links & confirmations to patient WhatsApp numbers.
  */
 

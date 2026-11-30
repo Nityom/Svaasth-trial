@@ -233,10 +233,10 @@ export default function PrescriptionSectionsContainer({ form }: PrescriptionSect
     } catch { }
   };
 
-  const isGynae = (form.selectedDoctorName || '').toLowerCase().includes('minal') ||
+  const isGynae = (form.selectedDoctorName || '').toLowerCase().includes('swati') ||
     (form.selectedDoctorName || '').toLowerCase().includes('swati') ||
     (form.selectedDoctorName || '').toLowerCase().includes('gynae');
-  const doctorCategory = isGynae ? 'Obstetrics & Gynaecology' : 'Dermatology';
+  const doctorCategory = isGynae ? 'Obstetrics & Gynaecology' : 'Orthopaedics';
 
   const renderSectionContent = (sectionKey: PrescriptionSectionKey) => {
     switch (sectionKey) {
