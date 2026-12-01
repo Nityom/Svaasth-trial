@@ -7,6 +7,7 @@ import { getAll as getAllBills } from '@/services/bills';
 import { Patient } from '@/types/patient';
 import Link from 'next/link';
 import { Alert } from "@/components/ui/alert";
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import PrescriptionHistory from "@/components/PrescriptionHistory";
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import {
@@ -742,16 +743,16 @@ const ViewPatients = () => {
           {/* Doctor filter */}
           <div className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 p-1.5">
             <Filter className="ml-1 h-4 w-4 text-slate-500" />
-            <select
-              aria-label="Filter by doctor"
-              value={selectedDoctorFilter}
-              onChange={(e) => setSelectedDoctorFilter(e.target.value as typeof selectedDoctorFilter)}
-              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
-            >
-              <option value="All">All Doctors ({patients.length})</option>
-              <option value="Dr. Rajesh Gandhi">Dr. Rajesh Gandhi (Ortho) ({orthoCount})</option>
-              <option value="Dr. Swati Gandhi">Dr. Swati Gandhi (Gynae) ({gynaeCount})</option>
-            </select>
+            <Select value={selectedDoctorFilter} onValueChange={(value) => setSelectedDoctorFilter(value as typeof selectedDoctorFilter)}>
+              <SelectTrigger aria-label="Filter by doctor" className={`h-8 rounded-lg bg-white text-xs font-bold ${selectedDoctorFilter === 'Dr. Rajesh Gandhi' ? 'border-emerald-300 text-emerald-800 bg-emerald-50' : selectedDoctorFilter === 'Dr. Swati Gandhi' ? 'border-pink-300 text-pink-800 bg-pink-50' : 'border-slate-200 text-slate-700'}`}>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent className="bg-white">
+                <SelectItem value="All" className="font-semibold text-slate-700">All Doctors ({patients.length})</SelectItem>
+                <SelectItem value="Dr. Rajesh Gandhi" className="font-semibold text-emerald-800 focus:bg-emerald-50 focus:text-emerald-900">Dr. Rajesh Gandhi (Ortho) ({orthoCount})</SelectItem>
+                <SelectItem value="Dr. Swati Gandhi" className="font-semibold text-pink-800 focus:bg-pink-50 focus:text-pink-900">Dr. Swati Gandhi (Gynae) ({gynaeCount})</SelectItem>
+              </SelectContent>
+            </Select>
           </div>
 
           {/* Date Filter Picker */}
