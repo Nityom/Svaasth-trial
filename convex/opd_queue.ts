@@ -12,13 +12,14 @@ export const list = query({
     let items;
 
     if (args.date) {
-      // Direct indexed lookup using by_registered_at B-tree index
-      const startIso = `${args.date}T00:00:00.000Z`;
-      const endIso = `${args.date}T23:59:59.999Z`;
+      // Queue dates are clinic-local (India), while registeredAt is stored in UTC.
+      const startMs = new Date(`${args.date}T00:00:00+05:30`).getTime();
+      const startIso = new Date(startMs).toISOString();
+      const endIso = new Date(startMs + 24 * 60 * 60 * 1000).toISOString();
       items = await ctx.db
         .query("opd_queue")
         .withIndex("by_registered_at", (q) =>
-          q.gte("registeredAt", startIso).lte("registeredAt", endIso)
+          q.gte("registeredAt", startIso).lt("registeredAt", endIso)
         )
         .collect();
     } else if (args.status && args.status !== "ALL") {
