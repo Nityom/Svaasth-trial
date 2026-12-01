@@ -739,58 +739,19 @@ const ViewPatients = () => {
             )}
           </div>
 
-          {/* Doctor Filter Switcher */}
-          <div className="flex flex-nowrap shrink-0 whitespace-nowrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
-            <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 uppercase px-2">
-              <Filter className="w-3.5 h-3.5 text-slate-500" />
-              <span className="hidden sm:inline">Doctor:</span>
-            </div>
-            <button
-              type="button"
-              onClick={() => setSelectedDoctorFilter('All')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${selectedDoctorFilter === 'All'
-                  ? 'bg-white text-slate-900 shadow-xs border border-slate-200'
-                  : 'text-slate-600 hover:text-slate-900 hover:bg-slate-200/60'
-                }`}
+          {/* Doctor filter */}
+          <div className="flex shrink-0 items-center gap-2 rounded-xl border border-slate-200 bg-slate-100 p-1.5">
+            <Filter className="ml-1 h-4 w-4 text-slate-500" />
+            <select
+              aria-label="Filter by doctor"
+              value={selectedDoctorFilter}
+              onChange={(e) => setSelectedDoctorFilter(e.target.value as typeof selectedDoctorFilter)}
+              className="rounded-lg border border-slate-200 bg-white px-3 py-1.5 text-xs font-bold text-slate-700 focus:outline-none focus:ring-2 focus:ring-emerald-500"
             >
-              <span>All Doctors</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedDoctorFilter === 'All' ? 'bg-slate-900 text-white' : 'bg-slate-200 text-slate-700'
-                }`}>
-                {patients.length}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedDoctorFilter('Dr. Rajesh Gandhi')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${selectedDoctorFilter === 'Dr. Rajesh Gandhi'
-                  ? 'bg-emerald-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-emerald-700 hover:bg-emerald-50'
-                }`}
-            >
-              <span>Dr. Rajesh Gandhi</span>
-              <span className="text-[10px] opacity-80">(Ortho)</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedDoctorFilter === 'Dr. Rajesh Gandhi' ? 'bg-white/25 text-white' : 'bg-emerald-100 text-emerald-800'
-                }`}>
-                {orthoCount}
-              </span>
-            </button>
-
-            <button
-              type="button"
-              onClick={() => setSelectedDoctorFilter('Dr. Swati Gandhi')}
-              className={`px-3 py-1.5 rounded-lg text-xs font-bold transition flex items-center gap-1.5 cursor-pointer ${selectedDoctorFilter === 'Dr. Swati Gandhi'
-                  ? 'bg-pink-600 text-white shadow-xs'
-                  : 'text-slate-600 hover:text-pink-700 hover:bg-pink-50'
-                }`}
-            >
-              <span>Dr. Swati Gandhi</span>
-              <span className="text-[10px] opacity-80">(Gynae)</span>
-              <span className={`text-[10px] px-1.5 py-0.2 rounded-full font-bold ${selectedDoctorFilter === 'Dr. Swati Gandhi' ? 'bg-white/25 text-white' : 'bg-pink-100 text-pink-800'
-                }`}>
-                {gynaeCount}
-              </span>
-            </button>
+              <option value="All">All Doctors ({patients.length})</option>
+              <option value="Dr. Rajesh Gandhi">Dr. Rajesh Gandhi (Ortho) ({orthoCount})</option>
+              <option value="Dr. Swati Gandhi">Dr. Swati Gandhi (Gynae) ({gynaeCount})</option>
+            </select>
           </div>
 
           {/* Date Filter Picker */}
@@ -806,30 +767,6 @@ const ViewPatients = () => {
               className="px-2 py-1 border border-slate-300 rounded-lg text-xs bg-white font-mono font-medium focus:outline-none focus:ring-1 focus:ring-emerald-500 cursor-pointer"
               title="Filter patients by visit or registration date"
             />
-            <button
-              type="button"
-              onClick={() => setSelectedDateFilter(new Date().toISOString().split('T')[0])}
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer border ${
-                selectedDateFilter === new Date().toISOString().split('T')[0]
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedDateFilter(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0])
-              }
-              className={`px-2.5 py-1 rounded-lg text-xs font-bold transition cursor-pointer border ${
-                selectedDateFilter === new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split('T')[0]
-                  ? 'bg-emerald-600 text-white border-emerald-600'
-                  : 'bg-white text-slate-700 border-slate-200 hover:bg-slate-50'
-              }`}
-            >
-              Yesterday
-            </button>
             {selectedDateFilter && (
               <button
                 type="button"
