@@ -49,13 +49,6 @@ export const create = mutation({
 
         if (existingPatient) {
             const patches: Record<string, any> = {};
-            if (!existingPatient.search_terms) {
-                patches.search_terms = buildSearchTerms(
-                    existingPatient.name,
-                    existingPatient.phone_number,
-                    existingPatient.reference_number || ""
-                );
-            }
             if (args.email && args.email.trim() && args.email.trim() !== existingPatient.email) {
                 patches.email = args.email.trim();
             }
@@ -106,7 +99,6 @@ export const create = mutation({
             address: args.address,
             email: args.email,
             whatsapp_number: args.whatsapp_number,
-            search_terms: buildSearchTerms(args.name, args.phone_number, reference_number),
         });
         await syncPatientSearch(ctx, newPatientId, buildSearchTerms(args.name, args.phone_number, reference_number));
         return newPatientId;
@@ -145,7 +137,6 @@ export const __KEEP_MIGRATE_GNH__ = mutation({
                 const newRef = p.reference_number.replace(/^CH/i, "GNH");
                 await ctx.db.patch(p._id, {
                     reference_number: newRef,
-                    search_terms: buildSearchTerms(p.name, p.phone_number, newRef),
                 });
                 await syncPatientSearch(ctx, p._id, buildSearchTerms(p.name, p.phone_number, newRef));
             }
@@ -164,13 +155,7 @@ export const backfillSearchTerms = mutation({
             cursor: args.cursor ?? null,
         });
         for (const patient of page.page) {
-            await ctx.db.patch(patient._id, {
-                search_terms: buildSearchTerms(
-                    patient.name,
-                    patient.phone_number,
-                    patient.reference_number || ""
-                ),
-            });
+            await syncPatientSearch(ctx, patient._id, buildSearchTerms(patient.name, patient.phone_number, patient.reference_number || ""));
         }
         return { done: page.isDone, cursor: page.continueCursor, updated: page.page.length };
     },
@@ -208,6 +193,21 @@ export const verifyPatientSearchIndex = query({
             else if (entry.search_terms !== buildSearchTerms(patient.name, patient.phone_number, patient.reference_number || "")) outdated++;
         }
         return { done: page.isDone, cursor: page.continueCursor, checked: page.page.length, missing, outdated };
+    },
+});
+
+// Refresh the separate index and remove the old field in the same transaction.
+export const removeLegacyPatientSearchTerms = mutation({
+    args: { cursor: v.optional(v.string()) },
+    handler: async (ctx, args) => {
+        const page = await ctx.db.query("patients").order("asc").paginate({
+            numItems: 50, cursor: args.cursor ?? null,
+        });
+        for (const patient of page.page) {
+            await syncPatientSearch(ctx, patient._id, buildSearchTerms(patient.name, patient.phone_number, patient.reference_number || ""));
+            if (patient.search_terms !== undefined) await ctx.db.patch(patient._id, { search_terms: undefined });
+        }
+        return { done: page.isDone, cursor: page.continueCursor, updated: page.page.length };
     },
 });
 
@@ -339,11 +339,13 @@ export const search = query({
         const normalizedTerm = rawTerm.toLowerCase().replace(/[^a-z0-9]/g, "");
         try {
             if (normalizedTerm) {
-                const indexedSubstrings = await ctx.db
-                    .query("patients")
-                    .withSearchIndex("search_substrings", (q) => q.search("search_terms", normalizedTerm))
+                const entries = await ctx.db
+                    .query("patient_search")
+                    .withSearchIndex("search_terms", (q) => q.search("search_terms", normalizedTerm))
                     .take(limit);
-                if (indexedSubstrings.length > 0) return indexedSubstrings;
+                const patients = (await Promise.all(entries.map((entry) => ctx.db.get(entry.patient_id))))
+                    .filter((patient) => patient !== null);
+                if (patients.length > 0) return patients;
             }
         } catch {
             // The legacy index below remains available during index rollout.
@@ -379,7 +381,6 @@ export const update = mutation({
         const nextPhone = updates.phone_number ?? current.phone_number;
         await ctx.db.patch(id, {
             ...updates,
-            search_terms: buildSearchTerms(nextName, nextPhone, current.reference_number || ""),
         });
         await syncPatientSearch(ctx, id, buildSearchTerms(nextName, nextPhone, current.reference_number || ""));
         return await ctx.db.get(id);
@@ -434,6 +435,8 @@ export const mergeSamikshaToGNH0069 = mutation({
             });
             for (const doc of samikshaMatches) {
                 if (doc._id !== targetPatientId) {
+                    const searchEntry = await ctx.db.query("patient_search").withIndex("by_patient", (q) => q.eq("patient_id", doc._id)).first();
+                    if (searchEntry) await ctx.db.delete(searchEntry._id);
                     await ctx.db.delete(doc._id);
                 }
             }
@@ -447,6 +450,8 @@ export const mergeSamikshaToGNH0069 = mutation({
                 address: "waigao",
             });
         }
+
+        await syncPatientSearch(ctx, targetPatientId, buildSearchTerms("samiksha varnerkar", "9665651439", "GNH0069"));
 
         // 2. Update all Prescriptions
         const allRx = await ctx.db.query("prescriptions").collect();
@@ -557,6 +562,8 @@ export const repairLaxmiAndKajal = mutation({
             });
         }
 
+        await syncPatientSearch(ctx, laxmiId!, buildSearchTerms("laxmi meshram", "9322782585", "GNH0170"));
+
         // 2. Ensure Kajal Meshram is GNH0188
         const patient188 = await ctx.db
             .query("patients")
@@ -583,6 +590,8 @@ export const repairLaxmiAndKajal = mutation({
                 reference_number: "GNH0188",
             });
         }
+
+        await syncPatientSearch(ctx, kajalId!, buildSearchTerms("kajal meshram", "9322782585", "GNH0188"));
 
         // 3. Ensure reference counter is at least 188
         const counter = await ctx.db
