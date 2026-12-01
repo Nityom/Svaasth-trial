@@ -1002,7 +1002,9 @@ const ViewPatients = () => {
 
                         {/* Last Visit */}
                         <td className="px-3.5 py-3 whitespace-nowrap text-xs font-semibold text-slate-700">
-                          {formatDate(patient.latestVisit)}
+                          {patient.latestVisit ? formatDate(patient.latestVisit) : (
+                            <span className="inline-flex items-center rounded-full border border-emerald-100 bg-emerald-50 px-2.5 py-0.5 text-[11px] font-semibold text-emerald-700">1st Visit</span>
+                          )}
                         </td>
 
                         {/* Total Visits */}
