@@ -715,9 +715,9 @@ const ViewPatients = () => {
         </div>
 
         {/* Doctor Filter, Search & Zoom Toolbar */}
-        <div className="flex flex-col lg:flex-row items-stretch lg:items-center justify-between gap-3 mb-6 bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
+        <div className="flex flex-nowrap items-center gap-3 overflow-x-auto mb-6 bg-white p-3 sm:p-4 rounded-xl border border-slate-200 shadow-xs">
           {/* Search Box */}
-          <div className="relative w-full lg:w-72 shrink-0">
+          <div className="relative w-56 xl:w-64 shrink-0">
             <input
               type="text"
               placeholder="Search patient, phone, UHID..."
@@ -740,7 +740,7 @@ const ViewPatients = () => {
           </div>
 
           {/* Doctor Filter Switcher */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+          <div className="flex flex-nowrap shrink-0 whitespace-nowrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
             <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 uppercase px-2">
               <Filter className="w-3.5 h-3.5 text-slate-500" />
               <span className="hidden sm:inline">Doctor:</span>
@@ -794,7 +794,7 @@ const ViewPatients = () => {
           </div>
 
           {/* Date Filter Picker */}
-          <div className="flex flex-wrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
+          <div className="flex flex-nowrap shrink-0 whitespace-nowrap items-center gap-1.5 p-1 bg-slate-100 rounded-xl border border-slate-200/80">
             <div className="flex items-center gap-1 text-[11px] font-bold text-slate-500 uppercase px-2">
               <Calendar className="w-3.5 h-3.5 text-slate-500" />
               <span>Date:</span>
@@ -843,7 +843,7 @@ const ViewPatients = () => {
           </div>
 
           {/* Action Buttons */}
-          <div className="flex flex-wrap items-center gap-2">
+          <div className="flex flex-nowrap shrink-0 whitespace-nowrap items-center gap-2">
             <Link href="/admin/prescription">
               <button className="px-3.5 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 text-xs font-bold transition shadow-xs flex items-center gap-1.5 cursor-pointer">
                 <Plus className="w-4 h-4" />
