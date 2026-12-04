@@ -56,6 +56,12 @@ function StatementContent() {
   const [patientName, setPatientName] = useState('');
 
   useEffect(() => {
+    if (loading || error || bills.length === 0 || searchParams.get('autoPrint') !== 'true') return;
+    const timer = window.setTimeout(() => window.print(), 500);
+    return () => window.clearTimeout(timer);
+  }, [loading, error, bills.length, searchParams]);
+
+  useEffect(() => {
     const fetchBills = async () => {
       const ids = billIdsParam.split(',').filter(Boolean);
       if (ids.length === 0) {

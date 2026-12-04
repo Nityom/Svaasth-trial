@@ -334,6 +334,14 @@ export const search = query({
             if (byPhone.length > 0) return byPhone;
         }
 
+        // Phone prefixes use the phone index and include family members sharing a number.
+        if (/^\d{2,9}$/.test(rawTerm)) {
+            const prefixMatches = await ctx.db.query("patients")
+                .withIndex("by_phone", q => q.gte("phone_number", rawTerm).lt("phone_number", `${rawTerm}\uffff`))
+                .take(limit);
+            if (prefixMatches.length) return prefixMatches;
+        }
+
         // 3. Indexed normalized-substring lookup. Existing documents without
         // the backfilled field can still match through the legacy name index.
         const normalizedTerm = rawTerm.toLowerCase().replace(/[^a-z0-9]/g, "");
