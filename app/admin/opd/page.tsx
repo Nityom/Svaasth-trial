@@ -2201,7 +2201,7 @@ export default function OPDManagementPage() {
         </div>
       )}
 
-      {registrationOpen && <div role="dialog" aria-modal="true" aria-label={registrationMode === "walkin" ? "Register patient" : "Book appointment"} className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-3 sm:p-5"><div className="max-h-[95dvh] w-full max-w-3xl overflow-y-auto"><PatientRegistrationForm key={registrationMode} mode={registrationMode} patients={combinedPatients} initialPatient={registrationPatient} initialDoctor={selectedDoctorFilter} onCancel={() => setRegistrationOpen(false)} onWalkIn={async (values, patient) => { await handleRegisterPatient(values, patient); setRegistrationOpen(false); }} onBooked={() => { setSuccessNotification("Appointment booked successfully."); setRegistrationOpen(false); setActiveTab("appointments"); }} /></div></div>}
+      {registrationOpen && <div role="dialog" aria-modal="true" aria-label={registrationMode === "walkin" ? "Register patient" : "Book appointment"} className="fixed inset-0 z-50 flex items-center justify-center bg-[rgba(15,23,42,0.5)] p-3 sm:p-5"><div className="max-h-[95vh] w-full max-w-3xl overflow-y-auto"><PatientRegistrationForm key={registrationMode} mode={registrationMode} patients={combinedPatients} initialPatient={registrationPatient} initialDoctor={selectedDoctorFilter} onCancel={() => setRegistrationOpen(false)} onWalkIn={async (values, patient) => { await handleRegisterPatient(values, patient); setRegistrationOpen(false); }} onBooked={() => { setSuccessNotification("Appointment booked successfully."); setRegistrationOpen(false); setActiveTab("appointments"); }} /></div></div>}
 
       {/* TAB 3: PATIENT DIRECTORY */}
       {activeTab === "directory" && (

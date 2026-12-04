@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useRef, useState } from 'react';
+import React, { useId, useRef, useState } from 'react';
 import { useMutation, useQuery } from 'convex/react';
 import { api } from '@/convex/_generated/api';
 import { hospitalConfig } from '@/config/hospital';
@@ -13,8 +13,9 @@ export default function PatientRegistrationForm({ mode, patients, initialPatient
   mode: 'walkin' | 'appointment'; patients: Patient[]; initialPatient?: Patient | null; initialDoctor?: string;
   onCancel: () => void; onWalkIn?: (values: RegistrationValues, patient: Patient | null) => Promise<void>; onBooked?: () => void;
 }) {
+  const isGynaeDoctor = (d?: { id: string; specialty: string }) => d?.id === 'dr-swati-gandhi' || d?.specialty === 'gynecology';
   const firstDoctor = initialDoctor && initialDoctor !== 'All' ? initialDoctor : hospitalConfig.doctors[0].name;
-  const defaultSex = (doctor: string) => hospitalConfig.doctors.find(d => d.name === doctor)?.id === 'dr-swati-gandhi' ? 'Female' : 'Male';
+  const defaultSex = (doctor: string) => isGynaeDoctor(hospitalConfig.doctors.find(d => d.name === doctor)) ? 'Female' : 'Male';
   const [values, setValues] = useState<RegistrationValues>({ name: initialPatient?.name || '', phone: initialPatient?.phone_number || '', age: initialPatient?.age != null ? String(initialPatient.age) : '', sex: (initialPatient?.sex as RegistrationValues['sex']) || defaultSex(firstDoctor), address: initialPatient?.address || '', doctor: firstDoctor });
   const [patient, setPatient] = useState<Patient | null>(initialPatient || null);
   const [manualGender, setManualGender] = useState(false);
@@ -23,11 +24,12 @@ export default function PatientRegistrationForm({ mode, patients, initialPatient
   const [notes, setNotes] = useState('');
   const [busy, setBusy] = useState(false);
   const lock = useRef(false);
+  const doctorGroupName = useId();
   const [error, setError] = useState('');
   const createAppointment = useMutation(api.appointments.create);
   const bookedSlots = useQuery(api.appointments.getBookedSlots, mode === 'appointment' && date && values.doctor ? { date, doctor_name: values.doctor } : 'skip');
   const selectPatient = (p: Patient) => { setPatient(p); setValues(v => ({ ...v, name: p.name, phone: p.phone_number, age: String(p.age ?? ''), sex: p.sex as RegistrationValues['sex'], address: p.address || '' })); };
-  const isSwati = hospitalConfig.doctors.find(d => d.name === values.doctor)?.id === 'dr-swati-gandhi';
+  const isSwati = isGynaeDoctor(hospitalConfig.doctors.find(d => d.name === values.doctor));
   const input = 'mt-1.5 h-14 w-full rounded-xl border border-slate-300 bg-white px-4 text-base text-slate-900 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100 max-[1100px]:h-11 [@media(max-height:800px)]:h-10';
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); if (lock.current) return; setError('');
@@ -50,10 +52,65 @@ export default function PatientRegistrationForm({ mode, patients, initialPatient
       <div className="grid gap-5 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Full Name <span className="text-red-600">*</span><PatientSearchInput value={values.name} searchType="name" required patients={patients} onChange={name => { setValues(v => ({ ...v, name })); if (patient && name !== patient.name) setPatient(null); }} onSelectPatient={selectPatient} inputClassName={`${input} !pl-10 !pr-9`} /></label><label className="text-sm font-semibold text-slate-700">Mobile Number <span className="text-red-600">*</span><PatientSearchInput value={values.phone} searchType="phone" required patients={patients} onChange={phone => { setValues(v => ({ ...v, phone: phone.replace(/\D/g, '').slice(0, 10) })); if (patient && phone !== patient.phone_number) setPatient(null); }} onSelectPatient={selectPatient} inputClassName={`${input} !pl-10 !pr-9`} /></label></div>
       <div className="grid gap-5 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Age <span className="text-red-600">*</span><input className={input} type="number" min="0" max="150" required value={values.age} onChange={e => setValues({ ...values, age: e.target.value })}/></label><label className="text-sm font-semibold text-slate-700">Gender <span className="text-red-600">*</span><select className={input} value={values.sex} onChange={e => { setManualGender(true); setValues({ ...values, sex: e.target.value as RegistrationValues['sex'] }); }}><option>Male</option><option>Female</option><option>Other</option></select></label></div>
       <label className="text-sm font-semibold text-slate-700">Address / City<textarea className={`${input} h-[90px] resize-y py-3 max-[1100px]:h-16 [@media(max-height:800px)]:h-14`} value={values.address} onChange={e => setValues({ ...values, address: e.target.value })}/></label>
-      <label className="text-sm font-semibold text-slate-700">Consulting Doctor <span className="text-red-600">*</span><select className={`${input} font-semibold ${isSwati ? "border-pink-300 bg-pink-50 text-pink-800" : "border-emerald-300 bg-emerald-50 text-emerald-800"}`} value={values.doctor} onChange={e => { const doctor = e.target.value; setValues(v => ({ ...v, doctor, sex: !patient && !manualGender && hospitalConfig.doctors.find(d => d.name === doctor)?.id === 'dr-swati-gandhi' ? 'Female' : v.sex })); }}>{hospitalConfig.doctors.map(d => <option key={d.id} value={d.name}>{d.name}</option>)}</select></label>
+      <fieldset className="m-0 border-0 p-0">
+        <legend className="mb-1.5 text-sm font-semibold text-slate-700">Consulting Doctor <span aria-hidden="true" className="text-red-600">*</span></legend>
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          {hospitalConfig.doctors.map(d => {
+            const isSelected = values.doctor === d.name;
+            const isPink = isGynaeDoctor(d);
+            const subtitle = d.designation || d.subSpecialty || d.specialty;
+            return (
+              <label
+                key={d.id}
+                className={`relative flex cursor-pointer items-center justify-between gap-3 rounded-xl border-2 p-3.5 text-left transition-colors focus-within:outline-2 focus-within:outline-offset-2 ${
+                  isSelected
+                    ? isPink
+                      ? 'border-[#f472b6] bg-[#fdf2f8] text-[#500724] shadow-sm focus-within:outline-[#be185d]'
+                      : 'border-[#62ad83] bg-[#eff7f1] text-[#12372c] shadow-sm focus-within:outline-[#176e56]'
+                    : 'border-[#e2e8f0] bg-[#f8fafc] text-[#334155] hover:bg-[#f1f5f9] focus-within:outline-[#176e56]'
+                }`}
+              >
+                <input
+                  type="radio"
+                  name={doctorGroupName}
+                  value={d.name}
+                  checked={isSelected}
+                  required
+                  onChange={() => {
+                    const doctor = d.name;
+                    setValues(v => ({
+                      ...v,
+                      doctor,
+                      sex: !patient && !manualGender && isPink ? 'Female' : v.sex,
+                    }));
+                  }}
+                  className="sr-only"
+                />
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2 text-sm font-bold">
+                    <span
+                      aria-hidden="true"
+                      className={`h-2.5 w-2.5 shrink-0 rounded-full ${
+                        isSelected ? (isPink ? 'bg-[#db2777]' : 'bg-[#247e5d]') : 'bg-[#94a3b8]'
+                      }`}
+                    />
+                    <span className="truncate">{d.name}</span>
+                  </div>
+                  <p className="mt-0.5 text-xs opacity-80">{subtitle}</p>
+                </div>
+                {isSelected && (
+                  <span aria-hidden="true" className={`shrink-0 text-sm font-bold ${isPink ? 'text-[#be185d]' : 'text-[#176e56]'}`}>
+                    ✓
+                  </span>
+                )}
+              </label>
+            );
+          })}
+        </div>
+      </fieldset>
       {mode === 'appointment' && <><div className="grid gap-5 sm:grid-cols-2"><label className="text-sm font-semibold text-slate-700">Appointment Date <span className="text-red-600">*</span><input className={input} type="date" required value={date} onChange={e => setDate(e.target.value)}/></label><label className="text-sm font-semibold text-slate-700">Appointment Time <span className="text-red-600">*</span><input className={input} type="time" required value={time} onChange={e => setTime(e.target.value)}/>{time && bookedSlots?.includes(time) && <span className="mt-1 block text-sm text-red-700">This time is already booked.</span>}</label></div><label className="text-sm font-semibold text-slate-700">Reason / Notes <span className="font-normal text-slate-500">(optional)</span><input className={input} value={notes} onChange={e => setNotes(e.target.value)}/></label></>}
     </div>
     {error && <p role="alert" className="mt-4 text-sm text-red-700">{error}</p>}
-    <div className="mt-auto flex flex-wrap justify-end gap-3 pt-8 max-[1100px]:pt-4 [@media(max-height:800px)]:pt-4"><button type="button" onClick={onCancel} disabled={busy} className="h-12 rounded-xl border border-slate-300 px-5 text-sm font-semibold text-slate-700 hover:bg-slate-50">Cancel</button><button type="submit" disabled={busy} className={`h-12 rounded-xl px-6 text-sm font-semibold text-white disabled:opacity-50 ${isSwati ? "bg-pink-700 hover:bg-pink-800" : "bg-[#176e56] hover:bg-[#155944]"}`}>{busy ? 'Saving…' : mode === 'walkin' ? 'Generate Token & Add to Queue' : 'Confirm Appointment'}</button></div>
+    <div className="mt-auto flex flex-wrap justify-end gap-3 pt-8 max-[1100px]:pt-4 [@media(max-height:800px)]:pt-4"><button type="button" onClick={onCancel} disabled={busy} className="h-12 cursor-pointer rounded-xl border border-[#cbd5e1] bg-[#ffffff] px-5 text-sm font-semibold text-[#334155] hover:bg-[#f8fafc]">Cancel</button><button type="submit" disabled={busy} className={`h-12 cursor-pointer rounded-xl px-6 text-sm font-semibold text-[#ffffff] disabled:opacity-50 ${isSwati ? "bg-[#be185d] hover:bg-[#9d174d]" : "bg-[#176e56] hover:bg-[#155944]"}`}>{busy ? 'Saving…' : mode === 'walkin' ? 'Generate Token & Add to Queue' : 'Confirm Appointment'}</button></div>
   </form>;
 }
