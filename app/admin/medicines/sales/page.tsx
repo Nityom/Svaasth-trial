@@ -20,6 +20,7 @@ import { useIsAdmin } from '@/hooks/use-is-admin';
 import { hospitalConfig } from '@/config/hospital';
 import { getDoctorBadgeStyle } from '@/lib/doctorColors';
 import { billingRegisterEntry, type BillingRegisterEntry } from '@/lib/daily-billing-report';
+import { TodayCollections } from "@/components/sales/TodayCollections";
 import { BillingRegisterButton, useBillingRegisterPrint } from '@/components/BillingRegisterPrint';
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
@@ -441,6 +442,8 @@ export default function SalesReportPage() {
   }
 
   return (
+    <div className="space-y-6">
+      <TodayCollections />
     <div className="w-full min-h-screen px-6 pt-6 pb-6 overflow-x-hidden">
       {/* Header */}
       <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
@@ -453,8 +456,7 @@ export default function SalesReportPage() {
             Track genuine hospital revenue, outpatient consultations (OPD) and inpatient admissions (IPD)
           </p>
         </div>
-        <BillingRegisterButton disabled={!canPrint} onClick={() => printRegister(registerBills)} />
-        {printLayout}
+
       </div>
 
       {/* Filters Box */}
@@ -649,6 +651,9 @@ export default function SalesReportPage() {
             <RefreshCw size={16} className={`mr-2 ${isLoading ? 'animate-spin' : ''}`} />
             {isLoading ? 'Refreshing Report...' : 'Refresh Report'}
           </button>
+
+          <BillingRegisterButton disabled={!canPrint} onClick={() => printRegister(registerBills)} label="Print filtered bill register" />
+          {printLayout}
 
           <div className="text-xs text-slate-500 font-medium">
             Showing: <span className="font-bold text-slate-800">{departmentFilter === 'ALL' ? 'All Hospital Bills' : departmentFilter === 'OPD' ? 'OPD Outpatient Only' : 'IPD Inpatient Only'}</span> ({displayedSales.length} records)
@@ -1060,6 +1065,7 @@ export default function SalesReportPage() {
           </div>
         )}
       </div>
+    </div>
     </div>
   );
 }
