@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useEffect, useCallback, useMemo } from 'react';
+import { useState, useEffect, useCallback, useMemo, useRef } from 'react';
 import { useRouter } from 'next/navigation';
 import { 
   TrendingUp, 
@@ -12,13 +12,16 @@ import {
   Building2, 
   Bed, 
   Stethoscope, 
-  ReceiptText 
+  ReceiptText,
+  Printer,
 } from 'lucide-react';
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
 import { useIsAdmin } from '@/hooks/use-is-admin';
 import { hospitalConfig } from '@/config/hospital';
 import { getDoctorBadgeStyle } from '@/lib/doctorColors';
+import { billingRegisterEntry, type BillingRegisterEntry } from '@/lib/daily-billing-report';
+import { useBillingRegisterPrint } from '@/components/BillingRegisterPrint';
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -57,6 +60,7 @@ interface PatientSalesReport {
   ward_bed?: string;
   notes?: string;
   bill_numbers?: string[];
+  registerBills?: BillingRegisterEntry[];
   total_bills: number;
   total_amount: number;
   paid_amount: number;
@@ -104,6 +108,9 @@ export default function SalesReportPage() {
   const [salesData, setSalesData] = useState<PatientSalesReport[]>([]);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState('');
+  const [loadedRange, setLoadedRange] = useState('');
+  const reportRequest = useRef(0);
+  const { printRegister, printLayout } = useBillingRegisterPrint();
 
   useEffect(() => {
     if (!isAdminLoading && !isAdmin) {
@@ -137,8 +144,10 @@ export default function SalesReportPage() {
 
   // Fetch Patient Sales Report with OPD and IPD Segmentation (Real data only, no fake data)
   const fetchSalesReport = useCallback(async () => {
+    const request = ++reportRequest.current;
     setIsLoading(true);
     setError('');
+    setLoadedRange('');
 
     try {
       const allBills = await convex.query(api.bills.list, {
@@ -146,19 +155,15 @@ export default function SalesReportPage() {
         endDate: endDate || undefined,
       });
 
-      // Filter bills strictly by startDate and endDate
-      const filteredBills = (allBills as any[]).filter((bill) => {
-        const bDate = bill.bill_date || (bill._creationTime ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(bill._creationTime)) : '');
-        if (!bDate) return true;
-        if (startDate && bDate < startDate) return false;
-        if (endDate && bDate > endDate) return false;
-        return true;
-      });
-
-      // Group by department & patient (reference_number/uhid)
+      // Group by department, patient and doctor while preserving individual bills for print.
       const grouped: Record<string, PatientSalesReport> = {};
 
-      for (const bill of filteredBills) {
+      for (const bill of allBills) {
+        const billDate = bill.bill_date || (bill._creationTime
+          ? new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Kolkata' }).format(new Date(bill._creationTime))
+          : '');
+        if (billDate && ((startDate && billDate < startDate) || (endDate && billDate > endDate))) continue;
+
         // Disregard any test or mock entries
         if (bill.patient_name === 'Ramesh Sharma' && bill.reference_number === 'GNH0001') {
           continue;
@@ -199,9 +204,13 @@ export default function SalesReportPage() {
             balance_amount: 0,
             payment_status: '',
             bill_numbers: [],
+            registerBills: [],
             notes: bill.notes,
           };
         }
+        grouped[key].registerBills?.push(billingRegisterEntry({
+          ...bill, patient_name: grouped[key].patient_name, doctor_name: docName,
+        }, billDate));
         grouped[key].total_bills += 1;
         grouped[key].total_amount += Number(bill.total_amount || 0);
         grouped[key].paid_amount += Number(bill.paid_amount || 0);
@@ -304,13 +313,16 @@ export default function SalesReportPage() {
         payment_status:
           p.balance_amount === 0 ? 'PAID' : p.paid_amount > 0 ? 'PARTIAL' : 'PENDING',
       }));
+      if (request !== reportRequest.current) return;
       setSalesData(result);
+      setLoadedRange(`${startDate}/${endDate}`);
     } catch (err) {
+      if (request !== reportRequest.current) return;
       console.error('Error fetching sales report:', err);
       setError(err instanceof Error ? err.message : 'Failed to fetch sales report');
       setSalesData([]);
     } finally {
-      setIsLoading(false);
+      if (request === reportRequest.current) setIsLoading(false);
     }
   }, [startDate, endDate]);
 
@@ -414,6 +426,21 @@ export default function SalesReportPage() {
       return true;
     });
   }, [doctorScopedSales, departmentFilter, searchQuery]);
+
+  const registerBills = useMemo(() => displayedSales
+    .flatMap((patient) => patient.registerBills ?? [])
+    .sort((a, b) => a.date.localeCompare(b.date) || a.order.localeCompare(b.order, 'en', { numeric: true })),
+  [displayedSales]);
+  const canPrint = !isLoading && loadedRange === `${startDate}/${endDate}` && registerBills.length > 0;
+
+  function printSalesRegister() {
+    const scope = [
+      departmentFilter === 'ALL' ? '' : departmentFilter,
+      doctorFilter === 'ALL' ? '' : doctorFilter,
+      searchQuery.trim() ? 'Filtered results' : '',
+    ].filter(Boolean).join(' · ');
+    printRegister(registerBills, startDate, endDate, scope);
+  }
 
   if (isAdminLoading || !isAdmin) {
     return (
@@ -628,6 +655,17 @@ export default function SalesReportPage() {
             <RefreshCw size={16} className={`mr-2 ${isLoading ? 'animate-spin' : ''}`} />
             {isLoading ? 'Refreshing Report...' : 'Refresh Report'}
           </button>
+
+          <button
+            type="button"
+            onClick={printSalesRegister}
+            disabled={!canPrint}
+            className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
+          >
+            <Printer size={16} aria-hidden="true" />
+            Print bill register
+          </button>
+          {printLayout}
 
           <div className="text-xs text-slate-500 font-medium">
             Showing: <span className="font-bold text-slate-800">{departmentFilter === 'ALL' ? 'All Hospital Bills' : departmentFilter === 'OPD' ? 'OPD Outpatient Only' : 'IPD Inpatient Only'}</span> ({displayedSales.length} records)

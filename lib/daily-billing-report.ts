@@ -36,26 +36,34 @@ function itemPrice(item: Record<string, unknown>) {
   return "";
 }
 
+export function billingRegisterEntry(bill: ReportBill, date: string) {
+  const items = getBillItems(bill.items).map((item) => {
+    const name = item.description ?? item.name ?? "";
+    const quantity = Number(item.quantity);
+    return { name: quantity > 1 ? `${name} × ${quantity}` : String(name), price: itemPrice(item) };
+  });
+  return {
+    date,
+    order: bill.bill_number ?? "",
+    name: bill.patient_name ?? "",
+    billed: bill.total_amount,
+    paid: bill.paid_amount,
+    discount: bill.discount_amount ?? 0,
+    refund: "", // The billing ledger does not store refunds.
+    doctor: bill.doctor_name ?? "",
+    items,
+  };
+}
+
+export type BillingRegisterEntry = ReturnType<typeof billingRegisterEntry>;
+
 export function dailyBillingRows(bills: ReportBill[], date: string) {
   return bills.map((bill) => {
-    const items = getBillItems(bill.items);
-    const prices = items.map(itemPrice);
-    const services = items.map((item) => {
-      const name = item.description ?? item.name ?? "";
-      const quantity = Number(item.quantity);
-      return quantity > 1 ? `${name} × ${quantity}` : String(name);
-    });
+    const entry = billingRegisterEntry(bill, date);
     return [
-      bill.bill_number ?? "",
-      billingReportDate(date),
-      bill.patient_name ?? "",
-      bill.total_amount,
-      bill.paid_amount,
-      bill.discount_amount ?? 0,
-      "", // The billing ledger does not store refunds.
-      prices.length === 1 ? prices[0] : prices.join("\n"),
-      services.join("\n"),
-      bill.doctor_name ?? "",
+      entry.order, billingReportDate(entry.date), entry.name, entry.billed, entry.paid, entry.discount,
+      entry.refund, entry.items.length === 1 ? entry.items[0].price : entry.items.map((item) => item.price).join("\n"),
+      entry.items.map((item) => item.name).join("\n"), entry.doctor,
     ];
   });
 }

@@ -1,11 +1,10 @@
 "use client";
 
-import { useEffect, useState } from "react";
-import { createPortal, flushSync } from "react-dom";
+import { useState } from "react";
 import { Download, Printer } from "lucide-react";
 import { saveAs } from "file-saver";
-import { hospitalConfig } from "@/config/hospital";
-import { billingReportDate, clinicToday, dailyBillingColumns, dailyBillingCsv, dailyBillingRows } from "@/lib/daily-billing-report";
+import { useBillingRegisterPrint } from "@/components/BillingRegisterPrint";
+import { billingRegisterEntry, clinicToday, dailyBillingCsv, dailyBillingRows } from "@/lib/daily-billing-report";
 import { getBillsForDate } from "@/services/bills";
 
 const actionClass = "inline-flex h-9 items-center gap-2 rounded-lg border border-slate-300 bg-white px-3 text-xs font-semibold text-slate-700 hover:bg-slate-100 disabled:opacity-50";
@@ -14,18 +13,11 @@ export default function DailyBillingExport() {
   const [date, setDate] = useState(clinicToday);
   const [busy, setBusy] = useState<"csv" | "print" | null>(null);
   const [message, setMessage] = useState("");
-  const [printRows, setPrintRows] = useState<ReturnType<typeof dailyBillingRows> | null>(null);
-
-  useEffect(() => {
-    const clearPrintRows = () => setPrintRows(null);
-    window.addEventListener("afterprint", clearPrintRows);
-    return () => window.removeEventListener("afterprint", clearPrintRows);
-  }, []);
+  const { printRegister, printLayout } = useBillingRegisterPrint();
 
   async function exportBills(format: "csv" | "print") {
     setBusy(format);
     setMessage("");
-    setPrintRows(null);
     try {
       const bills = await getBillsForDate(date);
       if (!bills.length) {
@@ -33,15 +25,13 @@ export default function DailyBillingExport() {
         return;
       }
 
-      const rows = dailyBillingRows(bills.reverse(), date);
+      bills.reverse();
       if (format === "csv") {
-        saveAs(new Blob([dailyBillingCsv(rows)], { type: "text/csv;charset=utf-8" }), `daily-billing-${date}.csv`);
+        saveAs(new Blob([dailyBillingCsv(dailyBillingRows(bills, date))], { type: "text/csv;charset=utf-8" }), `daily-billing-${date}.csv`);
       } else {
-        flushSync(() => setPrintRows(rows));
-        window.print();
+        printRegister(bills.map((bill) => billingRegisterEntry(bill, date)), date, date);
       }
     } catch (error) {
-      setPrintRows(null);
       console.error("Daily billing export failed:", error);
       setMessage("Could not export bills. Please try again.");
     } finally {
@@ -61,7 +51,6 @@ export default function DailyBillingExport() {
             onChange={(event) => {
               setDate(event.target.value);
               setMessage("");
-              setPrintRows(null);
             }}
             className="h-9 rounded-lg border border-slate-300 bg-white px-3 text-sm"
           />
@@ -76,38 +65,7 @@ export default function DailyBillingExport() {
         </button>
       </div>
       {message && <p role="status" className="mt-2 text-xs text-slate-700">{message}</p>}
-      {printRows && createPortal(
-        <div id="daily-billing-print" className="hidden print:block">
-          <style>{`
-            @page daily-billing { size: A4 landscape; margin: 12mm; }
-            @media print {
-              body:has(> #daily-billing-print) > :not(#daily-billing-print) { display: none !important; }
-              #daily-billing-print { page: daily-billing; color: #000; font: 10pt Arial, sans-serif; }
-              #daily-billing-print table { width: 100%; border-collapse: collapse; }
-              #daily-billing-print thead { display: table-header-group; }
-              #daily-billing-print tr { break-inside: avoid; }
-              #daily-billing-print th, #daily-billing-print td {
-                padding: 5px; border-bottom: 1px solid #ccc; vertical-align: top;
-                text-align: left; white-space: pre-line; overflow-wrap: anywhere;
-              }
-              #daily-billing-print :is(th, td):nth-child(n+4):nth-child(-n+8) { text-align: right; }
-            }
-          `}</style>
-          <h1 className="mb-1 text-xl font-bold">Daily billing register</h1>
-          <p className="mb-3">{hospitalConfig.legalName} · {billingReportDate(date)}</p>
-          <table>
-            <thead>
-              <tr>{dailyBillingColumns.map((column) => <th key={column} scope="col">{column}</th>)}</tr>
-            </thead>
-            <tbody>
-              {printRows.map((row, rowIndex) => (
-                <tr key={rowIndex}>{row.map((value, columnIndex) => <td key={columnIndex}>{value}</td>)}</tr>
-              ))}
-            </tbody>
-          </table>
-        </div>,
-        document.body,
-      )}
+      {printLayout}
     </section>
   );
 }
