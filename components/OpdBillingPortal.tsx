@@ -2,6 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
+import DailyBillingExport from "@/components/DailyBillingExport";
 import { useRouter } from "next/navigation";
 import {
   ReceiptText,
@@ -1431,6 +1432,8 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
               </select>
             </div>
           </div>
+
+          <DailyBillingExport />
 
           {loadingBills ? (
             <div className="py-12 text-center text-slate-400 text-sm">Loading billing records...</div>

@@ -181,6 +181,9 @@ export const getPatientByReferenceNumber = async (referenceNumber: string) => {
   }
 };
 
+export const getBillsForDate = (date: string) =>
+  convex.query(api.bills.list, { startDate: date, endDate: date });
+
 export const getAll = async (forceRefresh = false) => {
   try {
     if (!forceRefresh && typeof window !== 'undefined') {
