@@ -13,7 +13,6 @@ import {
   Bed, 
   Stethoscope, 
   ReceiptText,
-  Printer,
 } from 'lucide-react';
 import { ConvexHttpClient } from "convex/browser";
 import { api } from "@/convex/_generated/api";
@@ -21,7 +20,7 @@ import { useIsAdmin } from '@/hooks/use-is-admin';
 import { hospitalConfig } from '@/config/hospital';
 import { getDoctorBadgeStyle } from '@/lib/doctorColors';
 import { billingRegisterEntry, type BillingRegisterEntry } from '@/lib/daily-billing-report';
-import { useBillingRegisterPrint } from '@/components/BillingRegisterPrint';
+import { BillingRegisterButton, useBillingRegisterPrint } from '@/components/BillingRegisterPrint';
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
 
@@ -444,14 +443,18 @@ export default function SalesReportPage() {
   return (
     <div className="w-full min-h-screen px-6 pt-6 pb-6 overflow-x-hidden">
       {/* Header */}
-      <div className="mb-6">
-        <h1 className="text-3xl font-bold text-gray-900 mb-2 flex items-center">
-          <TrendingUp className="mr-3 text-emerald-600" size={32} />
-          Sales & Revenue Report (OPD / IPD)
-        </h1>
-        <p className="text-gray-600 text-sm">
-          Track genuine hospital revenue, outpatient consultations (OPD) and inpatient admissions (IPD)
-        </p>
+      <div className="mb-6 flex flex-wrap items-start justify-between gap-4">
+        <div>
+          <h1 className="text-3xl font-bold text-gray-900 mb-2 flex items-center">
+            <TrendingUp className="mr-3 text-emerald-600" size={32} />
+            Sales & Revenue Report (OPD / IPD)
+          </h1>
+          <p className="text-gray-600 text-sm">
+            Track genuine hospital revenue, outpatient consultations (OPD) and inpatient admissions (IPD)
+          </p>
+        </div>
+        <BillingRegisterButton disabled={!canPrint} onClick={() => printRegister(registerBills)} />
+        {printLayout}
       </div>
 
       {/* Filters Box */}
@@ -646,17 +649,6 @@ export default function SalesReportPage() {
             <RefreshCw size={16} className={`mr-2 ${isLoading ? 'animate-spin' : ''}`} />
             {isLoading ? 'Refreshing Report...' : 'Refresh Report'}
           </button>
-
-          <button
-            type="button"
-            onClick={() => printRegister(registerBills)}
-            disabled={!canPrint}
-            className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
-          >
-            <Printer size={16} aria-hidden="true" />
-            Print bill register
-          </button>
-          {printLayout}
 
           <div className="text-xs text-slate-500 font-medium">
             Showing: <span className="font-bold text-slate-800">{departmentFilter === 'ALL' ? 'All Hospital Bills' : departmentFilter === 'OPD' ? 'OPD Outpatient Only' : 'IPD Inpatient Only'}</span> ({displayedSales.length} records)

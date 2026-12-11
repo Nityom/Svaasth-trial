@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
+import { Printer } from "lucide-react";
 import { billingReportDate, type BillingRegisterEntry } from "@/lib/daily-billing-report";
 
 const columns = [
@@ -18,6 +19,20 @@ const columns = [
 ];
 
 const printAmount = new Intl.NumberFormat("en-IN", { maximumFractionDigits: 2 });
+
+export function BillingRegisterButton({ disabled, onClick }: { disabled: boolean; onClick: () => void }) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      disabled={disabled}
+      className="inline-flex shrink-0 items-center gap-2 self-start rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-700 shadow-sm hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-emerald-600 disabled:opacity-50"
+    >
+      <Printer size={16} aria-hidden="true" />
+      Print bill register
+    </button>
+  );
+}
 
 export function useBillingRegisterPrint() {
   const [entries, setEntries] = useState<BillingRegisterEntry[] | null>(null);
