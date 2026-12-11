@@ -29,7 +29,7 @@ export default function DailyBillingExport() {
       if (format === "csv") {
         saveAs(new Blob([dailyBillingCsv(dailyBillingRows(bills, date))], { type: "text/csv;charset=utf-8" }), `daily-billing-${date}.csv`);
       } else {
-        printRegister(bills.map((bill) => billingRegisterEntry(bill, date)), date, date);
+        printRegister(bills.map((bill) => billingRegisterEntry(bill, date)));
       }
     } catch (error) {
       console.error("Daily billing export failed:", error);

@@ -433,15 +433,6 @@ export default function SalesReportPage() {
   [displayedSales]);
   const canPrint = !isLoading && loadedRange === `${startDate}/${endDate}` && registerBills.length > 0;
 
-  function printSalesRegister() {
-    const scope = [
-      departmentFilter === 'ALL' ? '' : departmentFilter,
-      doctorFilter === 'ALL' ? '' : doctorFilter,
-      searchQuery.trim() ? 'Filtered results' : '',
-    ].filter(Boolean).join(' · ');
-    printRegister(registerBills, startDate, endDate, scope);
-  }
-
   if (isAdminLoading || !isAdmin) {
     return (
       <div className="w-full min-h-screen flex items-center justify-center">
@@ -658,7 +649,7 @@ export default function SalesReportPage() {
 
           <button
             type="button"
-            onClick={printSalesRegister}
+            onClick={() => printRegister(registerBills)}
             disabled={!canPrint}
             className="inline-flex items-center gap-2 rounded-md border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50 disabled:opacity-50"
           >
