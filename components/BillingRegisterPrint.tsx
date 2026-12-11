@@ -50,7 +50,7 @@ function BillingRegisterPrint({ entries, startDate, endDate, scope }: PrintRepor
   return (
     <div id="billing-register-print" className="hidden print:block">
       <style>{`
-        @page billing-register {
+        @page {
           size: A4 landscape;
           margin: 9mm 10mm;
           @top-left { content: ""; }
@@ -62,7 +62,7 @@ function BillingRegisterPrint({ entries, startDate, endDate, scope }: PrintRepor
         }
         @media print {
           body:has(> #billing-register-print) > :not(#billing-register-print) { display: none !important; }
-          #billing-register-print { page: billing-register; color: #111; font: 8.5pt/1.25 Arial, sans-serif; }
+          #billing-register-print { color: #111; font: 8.5pt/1.25 Arial, sans-serif; }
           #billing-register-print .register-heading {
             display: flex; justify-content: space-between; align-items: end; gap: 6mm; margin-bottom: 4mm;
           }
