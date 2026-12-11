@@ -44,7 +44,8 @@ function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) 
       <style>{`
         @page {
           size: A4 landscape;
-          margin: 10mm 14mm;
+          /* Leave no vertical page-margin area for the browser's own header and footer. */
+          margin: 0 14mm;
           @top-left { content: ""; }
           @top-center { content: ""; }
           @top-right { content: ""; }
@@ -59,12 +60,14 @@ function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) 
           #billing-register-print { -webkit-text-size-adjust: none; text-size-adjust: none; }
           #billing-register-print table { width: 100%; table-layout: fixed; border-collapse: collapse; }
           #billing-register-print thead { display: table-header-group; }
+          #billing-register-print tfoot { display: table-footer-group; }
           #billing-register-print tbody, #billing-register-print tr { break-inside: avoid; }
           #billing-register-print :is(th, td) {
             text-align: left; vertical-align: top; padding: 0.55mm 1.3mm;
             white-space: normal; overflow-wrap: anywhere; word-break: normal;
           }
-          #billing-register-print th { font-size: 8pt; font-weight: 600; padding-bottom: 1.3mm; }
+          #billing-register-print th { font-size: 8pt; font-weight: 600; padding-top: 10.55mm; padding-bottom: 1.3mm; }
+          #billing-register-print tfoot td { height: 10mm; padding: 0; }
           #billing-register-print tbody tr + tr td { padding-top: 0; }
           #billing-register-print .register-date { font-variant-numeric: tabular-nums; }
           #billing-register-print .register-amount { text-align: right; font-variant-numeric: tabular-nums; }
@@ -112,6 +115,9 @@ function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) 
             </tbody>
           );
         })}
+        <tfoot aria-hidden="true">
+          <tr><td colSpan={columns.length} /></tr>
+        </tfoot>
       </table>
     </div>
   );
