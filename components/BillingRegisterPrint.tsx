@@ -7,10 +7,10 @@ import { billingReportDate, type BillingRegisterEntry } from "@/lib/daily-billin
 const columns = [
   { label: "#Order", width: 12 },
   { label: "Bill Date", width: 9 },
-  { label: "Name", width: 21 },
+  { label: "Name", width: 20 },
   { label: "Billed", width: 6, amount: true },
   { label: "Paid", width: 6, amount: true },
-  { label: "Discount", width: 6, amount: true },
+  { label: "Discount", width: 7, amount: true },
   { label: "Refund", width: 6, amount: true },
   { label: "Item Price", width: 7, amount: true },
   { label: "Service Name", width: 15 },
@@ -39,6 +39,16 @@ export function useBillingRegisterPrint() {
 }
 
 function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) {
+  const context = document.createElement("canvas").getContext("2d");
+  if (context) context.font = "8.5pt Arial";
+
+  function fitName(name: string, columnWidth: number) {
+    // The A4 landscape content width is 273mm, with 1.3mm padding on each side of a cell.
+    const available = (273 * columnWidth / 100 - 2.6) * 96 / 25.4;
+    const measured = context?.measureText(name).width ?? 0;
+    return measured > available ? { fontSize: `${8.5 * available / measured}pt` } : undefined;
+  }
+
   return (
     <div id="billing-register-print" className="hidden print:block">
       <style>{`
@@ -61,7 +71,8 @@ function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) 
           #billing-register-print :is(th, td) {
             text-align: left; vertical-align: top; padding: 0.55mm 1.3mm; overflow-wrap: anywhere;
           }
-          #billing-register-print th { font-weight: 600; padding-bottom: 1.3mm; }
+          #billing-register-print th { font-size: 8pt; font-weight: 600; padding-bottom: 1.3mm; }
+          #billing-register-print th, #billing-register-print .register-name { white-space: nowrap; }
           #billing-register-print tbody tr + tr td { padding-top: 0; }
           #billing-register-print .register-date { white-space: nowrap; font-variant-numeric: tabular-nums; }
           #billing-register-print .register-amount { text-align: right; font-variant-numeric: tabular-nums; }
@@ -87,7 +98,7 @@ function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) 
               <tr>
                 <td rowSpan={rowSpan}>{entry.order}</td>
                 <td rowSpan={rowSpan} className="register-date">{billingReportDate(entry.date)}</td>
-                <td rowSpan={rowSpan}>{entry.name}</td>
+                <td rowSpan={rowSpan} className="register-name" style={fitName(entry.name, columns[2].width)}>{entry.name}</td>
                 <td rowSpan={rowSpan} className="register-amount">{printAmount.format(entry.billed)}</td>
                 <td rowSpan={rowSpan} className="register-amount">{printAmount.format(entry.paid)}</td>
                 <td rowSpan={rowSpan} className="register-amount">{printAmount.format(entry.discount)}</td>
@@ -96,7 +107,7 @@ function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) 
                   {typeof firstItem?.price === "number" ? printAmount.format(firstItem.price) : firstItem?.price}
                 </td>
                 <td>{firstItem?.name}</td>
-                <td rowSpan={rowSpan}>{entry.doctor}</td>
+                <td rowSpan={rowSpan} className="register-name" style={fitName(entry.doctor, columns[9].width)}>{entry.doctor}</td>
               </tr>
               {entry.items.slice(1).map((item, itemIndex) => (
                 <tr key={itemIndex}>
