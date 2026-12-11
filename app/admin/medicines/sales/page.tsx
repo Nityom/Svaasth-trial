@@ -317,8 +317,8 @@ export default function SalesReportPage() {
       setLoadedRange(`${startDate}/${endDate}`);
     } catch (err) {
       if (request !== reportRequest.current) return;
-      console.error('Error fetching sales report:', err);
-      setError(err instanceof Error ? err.message : 'Failed to fetch sales report');
+      console.error('Error fetching revenue report:', err);
+      setError(err instanceof Error ? err.message : 'Failed to fetch revenue report');
       setSalesData([]);
     } finally {
       if (request === reportRequest.current) setIsLoading(false);
@@ -447,7 +447,7 @@ export default function SalesReportPage() {
         <div>
           <h1 className="text-3xl font-bold text-gray-900 mb-2 flex items-center">
             <TrendingUp className="mr-3 text-emerald-600" size={32} />
-            Sales & Revenue Report (OPD / IPD)
+            Revenue Report (OPD / IPD)
           </h1>
           <p className="text-gray-600 text-sm">
             Track genuine hospital revenue, outpatient consultations (OPD) and inpatient admissions (IPD)
@@ -461,7 +461,7 @@ export default function SalesReportPage() {
       <div className="bg-white rounded-xl shadow-sm border border-slate-200/80 p-6 mb-6 overflow-hidden">
         <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-4 mb-4">
           <div>
-            <h2 className="text-lg font-bold text-slate-900">Hospital Sales Filters</h2>
+            <h2 className="text-lg font-bold text-slate-900">Revenue Filters</h2>
             <p className="text-xs text-slate-500">Filter OPD outpatient visits and IPD inpatient stay settlements by date</p>
           </div>
 
@@ -517,7 +517,7 @@ export default function SalesReportPage() {
               }`}
             >
               <Building2 size={14} className="text-slate-600" />
-              <span>All Sales</span>
+              <span>All Revenue</span>
               <span className="ml-1 px-1.5 py-0.2 rounded-full text-[10px] bg-slate-200 text-slate-700 font-mono">
                 {hospitalTotalStats.totalPatients}
               </span>
@@ -670,7 +670,7 @@ export default function SalesReportPage() {
                 <Stethoscope size={18} />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-emerald-950">OPD Outpatient Sales</h3>
+                <h3 className="text-sm font-bold text-emerald-950">Outpatient Revenue (OPD)</h3>
                 <p className="text-[11px] text-emerald-600 font-medium">Consultations, Procedures & Pharmacy</p>
               </div>
             </div>
@@ -727,7 +727,7 @@ export default function SalesReportPage() {
                 <Bed size={18} />
               </div>
               <div>
-                <h3 className="text-sm font-bold text-purple-950">IPD Inpatient Sales</h3>
+                <h3 className="text-sm font-bold text-purple-950">Inpatient Revenue (IPD)</h3>
                 <p className="text-[11px] text-purple-600 font-medium">Bed, Nursing, Surgeries & Settlements</p>
               </div>
             </div>
@@ -884,9 +884,9 @@ export default function SalesReportPage() {
           <div>
             <h2 className="text-lg font-bold text-slate-900">
               {departmentFilter === 'ALL'
-                ? 'All Patient Sales & Billing Records'
+                ? 'Patient Billing & Collections'
                 : departmentFilter === 'OPD'
-                  ? 'OPD (Outpatient) Patient Sales'
+                  ? 'Outpatient Billing & Collections'
                   : 'IPD (Inpatient) Stay Billing & Settlements'}
             </h2>
             <p className="text-xs text-slate-500">
@@ -929,7 +929,7 @@ export default function SalesReportPage() {
         ) : !Array.isArray(displayedSales) || displayedSales.length === 0 ? (
           <div className="text-center py-12 bg-gray-50 rounded-lg border border-gray-200">
             <Users size={48} className="mx-auto text-gray-400 mb-3" />
-            <h3 className="text-lg font-medium text-gray-900 mb-1">No sales records found</h3>
+            <h3 className="text-lg font-medium text-gray-900 mb-1">No billing records found</h3>
             <p className="text-gray-500 text-sm">
               {searchQuery ? 'Try clearing your search query' : 'No records found for this period. Try adjusting your date range.'}
             </p>
