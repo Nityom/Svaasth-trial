@@ -8,6 +8,7 @@ import {
   getSectionCustomTemplates,
   saveSectionCustomTemplate,
   fetchSectionTemplatesFromConvex,
+  rememberClinicalText,
   ClinicalSectionPreset,
 } from '@/services/clinicalSectionPresets';
 import { getAllTemplates, cleanTemplateName } from '@/services/templates';
@@ -88,7 +89,13 @@ export function parseTestsFromTemplate(val: any): Array<{ id: string; name: stri
     }
   });
 
-  return result;
+  const seen = new Set<string>();
+  return result.filter((test) => {
+    const key = test.name.trim().replace(/\s+/g, ' ').toLowerCase();
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
 }
 
 interface PrescriptionClinicalNotesSectionProps {
@@ -265,8 +272,8 @@ export default function PrescriptionClinicalNotesSection({
       const customTemplates = getSectionCustomTemplates('tests_requested');
       for (const tmpl of customTemplates) {
         if (Array.isArray(tmpl.data) && tmpl.data.length > 0) {
-          const tmplKey = `tmpl_${tmpl.name.toLowerCase()}`;
-          if (!seen.has(tmplKey)) {
+          const tmplKey = tmpl.name.trim().replace(/\s+/g, ' ').toLowerCase();
+          if (tmpl.data.length > 1 && !seen.has(tmplKey)) {
             if (!q || tmpl.name.toLowerCase().includes(q)) {
               seen.add(tmplKey);
               list.push({
@@ -278,7 +285,7 @@ export default function PrescriptionClinicalNotesSection({
           }
           for (const t of tmpl.data) {
             const testName = String(typeof t === 'string' ? t : t.name || '').trim();
-            const key = testName.toLowerCase();
+            const key = testName.replace(/\s+/g, ' ').toLowerCase();
             if (testName && !seen.has(key)) {
               if (!q || key.includes(q)) {
                 seen.add(key);
@@ -288,7 +295,7 @@ export default function PrescriptionClinicalNotesSection({
           }
         } else {
           const testName = (typeof tmpl.data === 'string' && tmpl.data.trim() ? tmpl.data : tmpl.name).trim();
-          const key = testName.toLowerCase();
+          const key = testName.replace(/\s+/g, ' ').toLowerCase();
           if (testName && !seen.has(key)) {
             if (!q || key.includes(q) || tmpl.name.toLowerCase().includes(q)) {
               seen.add(key);
@@ -301,7 +308,7 @@ export default function PrescriptionClinicalNotesSection({
 
     // 2. Tests from real saved custom tests state (synced from DB)
     for (const name of savedCustomTests) {
-      const key = name.trim().toLowerCase();
+      const key = name.trim().replace(/\s+/g, ' ').toLowerCase();
       if (!seen.has(key)) {
         if (!q || key.includes(q)) {
           seen.add(key);
@@ -317,7 +324,7 @@ export default function PrescriptionClinicalNotesSection({
         if (Array.isArray(tmpl.tests_requested)) {
           for (const t of tmpl.tests_requested) {
             const testName = String(typeof t === 'string' ? t : (t as any).name || '').trim();
-            const key = testName.toLowerCase();
+            const key = testName.replace(/\s+/g, ' ').toLowerCase();
             if (testName && !seen.has(key)) {
               if (!q || key.includes(q)) {
                 seen.add(key);
@@ -394,8 +401,8 @@ export default function PrescriptionClinicalNotesSection({
       const parsed = parseTestsFromTemplate(suggested.data);
       if (parsed.length > 0) {
         setTestsRequested((prev) => {
-          const existing = new Set(prev.map((t) => t.name.toLowerCase().trim()));
-          const newItems = parsed.filter((t) => !existing.has(t.name.toLowerCase().trim()));
+          const existing = new Set(prev.map((t) => t.name.trim().replace(/\s+/g, ' ').toLowerCase()));
+          const newItems = parsed.filter((t) => !existing.has(t.name.trim().replace(/\s+/g, ' ').toLowerCase()));
           return [...prev, ...newItems];
         });
       }
@@ -425,22 +432,29 @@ export default function PrescriptionClinicalNotesSection({
     if (testNames.length === 0) return;
 
     const now = Date.now();
-    const newItems: TestRequestedItem[] = testNames.map((name, idx) => ({
+    const existingNames = new Set(testsRequested.map((test) => test.name.trim().replace(/\s+/g, ' ').toLowerCase()));
+    const uniqueNames = testNames.filter((name) => {
+      const key = name.replace(/\s+/g, ' ').toLowerCase();
+      if (existingNames.has(key)) return false;
+      existingNames.add(key);
+      return true;
+    });
+    const newItems: TestRequestedItem[] = uniqueNames.map((name, idx) => ({
       id: `${now}_${idx}`,
       name,
       by_when: 'Next Visit',
     }));
 
-    setTestsRequested((prev) => [...prev, ...newItems]);
+    if (newItems.length > 0) setTestsRequested((prev) => [...prev, ...newItems]);
 
     // Auto-save test so it is remembered in local templates and Convex DB forever
     try {
-      testNames.forEach((name) => {
+      uniqueNames.forEach((name) => {
         saveSectionCustomTemplate('tests_requested', name, [{ name, by_when: 'Next Visit' }], docCategory);
       });
       setSavedCustomTests((prev) => {
         const set = new Set(prev);
-        testNames.forEach((n) => set.add(n));
+        uniqueNames.forEach((n) => set.add(n));
         return Array.from(set);
       });
     } catch (err) {
@@ -515,6 +529,7 @@ export default function PrescriptionClinicalNotesSection({
                   setShowAdviceSuggestions(true);
                   setHighlightedAdviceIdx(0);
                 }}
+                onBlur={(e) => rememberClinicalText('advice', e.target.value, docCategory)}
                 onKeyDown={(e) => {
                   if (showAdviceSuggestions && adviceSuggestions.length > 0) {
                     if (e.key === 'ArrowDown') {
@@ -558,7 +573,10 @@ export default function PrescriptionClinicalNotesSection({
                     {adviceSuggestions.map((item, idx) => (
                       <div
                         key={`${item.name}-${idx}`}
-                        onClick={() => handleSelectAdviceSuggestion(item)}
+                        onMouseDown={(e) => {
+                          e.preventDefault();
+                          handleSelectAdviceSuggestion(item);
+                        }}
                         onMouseEnter={() => setHighlightedAdviceIdx(idx)}
                         className={`px-3 py-2 text-xs cursor-pointer flex items-center justify-between gap-2 transition ${
                           idx === highlightedAdviceIdx

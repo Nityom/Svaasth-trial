@@ -1281,6 +1281,12 @@ export default function HealthPlixMedicineTable({
                               onChange={(e) =>
                                 handleUpdateSchedule(medIndex, schIndex, 'duration', e.target.value)
                               }
+                              onBlur={(e) => {
+                                const duration = e.target.value.trim();
+                                if (/^\d+$/.test(duration)) {
+                                  handleUpdateSchedule(medIndex, schIndex, 'duration', `${duration} days`);
+                                }
+                              }}
                               placeholder=""
                               list={`duration-list-${medIndex}-${schIndex}`}
                               className="w-full h-full min-h-[34px] px-2 py-1.5 pr-7 bg-transparent text-slate-800 text-sm font-semibold focus:bg-emerald-50/50 focus:outline-none transition"
@@ -1297,6 +1303,13 @@ export default function HealthPlixMedicineTable({
                             )}
                           </div>
                           <datalist id={`duration-list-${medIndex}-${schIndex}`}>
+                            {/^[0-9]+$/.test((sch.duration || '').trim()) && (
+                              <>
+                                <option value={`${(sch.duration || '').trim()} days`} />
+                                <option value={`${(sch.duration || '').trim()} weeks`} />
+                                <option value={`${(sch.duration || '').trim()} months`} />
+                              </>
+                            )}
                             {DURATION_OPTIONS.map((opt) => (
                               <option key={opt} value={opt} />
                             ))}

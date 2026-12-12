@@ -13,6 +13,33 @@ export interface ClinicalSectionPreset {
   data: any;
 }
 
+const normalizeSavedText = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
+
+const savedContentKey = (sectionKey: string, data: any): string | null => {
+  if (sectionKey === 'findings' || sectionKey === 'advice') {
+    return typeof data === 'string' ? normalizeSavedText(data) : null;
+  }
+  if (sectionKey === 'tests_requested') {
+    const tests = Array.isArray(data) ? data : [data];
+    const names = tests
+      .map((test: any) => normalizeSavedText(String(typeof test === 'string' ? test : test?.name || '')))
+      .filter(Boolean);
+    return names.length ? [...new Set(names)].sort().join('|') : null;
+  }
+  return null;
+};
+
+const uniqueSavedTemplates = (sectionKey: string, templates: ClinicalSectionPreset[]) => {
+  const seen = new Set<string>();
+  return templates.filter((template) => {
+    const key = savedContentKey(sectionKey, template.data);
+    if (!key) return true;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+};
+
 // User requested to clear all hardcoded preset templates and only keep saved DB ones
 export const CLINICAL_SECTION_PRESETS: Record<string, ClinicalSectionPreset[]> = {
   complaints: [],
@@ -206,7 +233,7 @@ export function getSectionCustomTemplates(sectionKey: string): ClinicalSectionPr
     const list = JSON.parse(raw);
     if (!Array.isArray(list)) return [];
     // Filter out old hardcoded preset IDs if any were cached in local storage
-    return list
+    return uniqueSavedTemplates(sectionKey, list
       .filter((item: any) => 
         !item.id.startsWith('cmp_') &&
         !item.id.startsWith('find_') &&
@@ -226,7 +253,7 @@ export function getSectionCustomTemplates(sectionKey: string): ClinicalSectionPr
       .map((item: any) => ({
         ...item,
         name: cleanTemplateName(item.name),
-      }));
+      })));
   } catch (err) {
     console.error(`Error reading section templates for ${sectionKey}:`, err);
     return [];
@@ -254,6 +281,10 @@ export function saveSectionCustomTemplate(
         .filter((t: any) => t.name.length > 0);
     }
   }
+
+  const contentKey = savedContentKey(sectionKey, normalizedData);
+  const existing = contentKey && current.find((preset) => savedContentKey(sectionKey, preset.data) === contentKey);
+  if (existing) return existing;
 
   const newPreset: ClinicalSectionPreset = {
     id: `tmpl_${sectionKey}_${Date.now()}`,
@@ -306,6 +337,12 @@ export function saveSectionCustomTemplate(
   }
 
   return newPreset;
+}
+
+export function rememberClinicalText(sectionKey: 'findings' | 'advice', text: string, category = 'General'): void {
+  const value = text.trim();
+  if (value.length < 2) return;
+  saveSectionCustomTemplate(sectionKey, value.slice(0, 60), value, category);
 }
 
 export function deleteSectionCustomTemplate(sectionKey: string, id: string): boolean {
@@ -422,7 +459,7 @@ export async function fetchSectionTemplatesFromConvex(sectionKey: string): Promi
         const map = new Map<string, ClinicalSectionPreset>();
         for (const l of local) map.set(l.id, l);
         for (const s of sectionItems) map.set(s.id, s);
-        const merged = Array.from(map.values());
+        const merged = uniqueSavedTemplates(sectionKey, Array.from(map.values()));
         try {
           localStorage.setItem(`${SECTION_STORAGE_PREFIX}${sectionKey}`, JSON.stringify(merged));
         } catch {}

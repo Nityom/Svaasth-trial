@@ -4,6 +4,7 @@ import React from 'react';
 import { Edit2, Undo2 } from 'lucide-react';
 import SectionTemplatePicker from '@/components/SectionTemplatePicker';
 import AutoResizeTextarea from './AutoResizeTextarea';
+import { rememberClinicalText } from '@/services/clinicalSectionPresets';
 
 interface PrescriptionFindingsSectionProps {
   value: string;
@@ -56,6 +57,7 @@ export default function PrescriptionFindingsSection({
         category={category}
         value={value}
         onChange={(e) => onChange(e.target.value)}
+        onBlur={(e) => rememberClinicalText('findings', e.target.value, category)}
         onApplyTemplate={(val) => {
           const text = typeof val === 'string' ? val : JSON.stringify(val);
           onChange(text.trim());
