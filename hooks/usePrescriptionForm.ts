@@ -183,6 +183,7 @@ export function usePrescriptionForm() {
               findings: true,
               drawing_board: true,
               medicines: true,
+              procedure: false,
               clinical_notes: true,
               next_visit: true,
               signature: true,
@@ -201,6 +202,7 @@ export function usePrescriptionForm() {
       findings: true,
       drawing_board: true,
       medicines: true,
+      procedure: false,
       clinical_notes: true,
       next_visit: true,
       signature: true,
@@ -2204,7 +2206,7 @@ export function usePrescriptionForm() {
       quantity: med.quantity ?? calculateMedicineQuantity(med),
     }));
     if (finalEnabledSections) {
-      saveEnabledPrintSections(finalEnabledSections);
+      saveEnabledPrintSections({ ...finalEnabledSections, procedure: false });
     }
     let currentId = prescriptionId;
     const docObj = availableDoctors.find(
@@ -2242,6 +2244,9 @@ export function usePrescriptionForm() {
       investigation: allInvestigations,
       diagnosis: allDiagnoses,
       medicines: medicinesWithQuantity,
+      treatment_done: finalEnabledSections.procedure === true
+        ? treatmentItems.map((item) => ({ description: item.description, quantity: item.quantity }))
+        : [],
       advice: formData.advice || allAdvice,
       procedure_advice: procedureAdvice,
       procedureAdvice: procedureAdvice,
@@ -2288,17 +2293,23 @@ export function usePrescriptionForm() {
     }
 
     try {
-      localStorage.setItem('bhalme_printable_prescription', JSON.stringify({
+      const printStorage = printWindow ? printWindow.sessionStorage : sessionStorage;
+      printStorage.setItem('bhalme_rx_editor_print', JSON.stringify({
         ...printableSnapshot,
         id: currentId || 'draft',
       }));
-    } catch {}
+    } catch (error) {
+      printWindow?.close();
+      console.error('Could not prepare prescription print:', error);
+      alert('The prescription print preview could not be prepared. Please try again.');
+      return;
+    }
 
     setIsPrintModalOpen(false);
 
     const hasSig = includeSignature && (finalEnabledSections ? finalEnabledSections.signature !== false : true);
     const hasHeaderFooter = finalEnabledSections ? finalEnabledSections.header_footer !== false : true;
-    const printUrl = `/print-prescription?id=${encodeURIComponent(currentId || 'draft')}&withSignature=${hasSig ? 'true' : 'false'}&headerFooter=${hasHeaderFooter ? 'true' : 'false'}`;
+    const printUrl = `/print-prescription?id=${encodeURIComponent(currentId || 'draft')}&autoPrint=true&fromEditor=true&withSignature=${hasSig ? 'true' : 'false'}&headerFooter=${hasHeaderFooter ? 'true' : 'false'}`;
     if (printWindow) {
       printWindow.location.href = printUrl;
     } else {

@@ -194,6 +194,7 @@ export default function PrescriptionPage() {
           availableDoctors={form.availableDoctors}
           includeSignature={form.includeSignature}
           medicines={form.medicines}
+          treatmentItems={form.treatmentItems}
           handlePrintablePrescription={form.handlePrintablePrescription}
           loading={form.loading}
           saving={form.saving}

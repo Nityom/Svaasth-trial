@@ -146,9 +146,10 @@ function PrintPrescriptionContent() {
   const prescriptionId = searchParams.get('prescriptionId') || searchParams.get('id');
   const signatureParam = searchParams.get('signature') || 'sign.png';
   const doctorNameParam = searchParams.get('doctorName') || 'Dr. Rajesh Gandhi';
-  const includeSigParam = searchParams.get('includeSignature');
+  const includeSigParam = searchParams.get('includeSignature') ?? searchParams.get('withSignature');
   const headerFooterParam = searchParams.get('headerFooter');
   const autoPrint = searchParams.get('autoPrint') === 'true';
+  const fromEditor = searchParams.get('fromEditor') === 'true';
 
   const [prescriptionData, setPrescriptionData] = useState<PrescriptionData | null>(null);
   const [includeSignature, setIncludeSignature] = useState<boolean>(includeSigParam !== 'false');
@@ -227,8 +228,17 @@ function PrintPrescriptionContent() {
       try {
         let data: any = null;
 
-        // 1. Try fetching from Convex if valid ID provided
-        if (prescriptionId && prescriptionId !== 'draft' && prescriptionId !== 'null' && prescriptionId !== 'undefined') {
+        if (fromEditor) {
+          const snapshot = sessionStorage.getItem('bhalme_rx_editor_print');
+          const parsed = snapshot ? JSON.parse(snapshot) : null;
+          if (!parsed || parsed.id !== prescriptionId) {
+            throw new Error('Open the prescription editor to prepare this print again.');
+          }
+          data = parsed;
+        }
+
+        // Fetch a saved prescription when printing from visit history.
+        if (!data && prescriptionId && prescriptionId !== 'draft' && prescriptionId !== 'null' && prescriptionId !== 'undefined') {
           try {
             data = await getPrescriptionById(prescriptionId);
           } catch (fetchErr) {
@@ -338,7 +348,7 @@ function PrintPrescriptionContent() {
           oral_exam_notes: data.oral_exam_notes || data.diagnosisNotes || '',
           selected_teeth: normalizedSelectedTeeth,
           medicines: normalizedMedicines,
-          treatment_done: [], // EXCLUDED: Treatment done is strictly excluded from prescription printout
+          treatment_done: Array.isArray(rawTreatmentDone) ? rawTreatmentDone : [],
           advice: data.advice || '',
           procedure_advice: data.procedure_advice || data.procedureAdvice || '',
           dr_notes: data.dr_notes || data.drNotes || data.notes || '',
@@ -395,15 +405,23 @@ function PrintPrescriptionContent() {
     return () => {
       isMounted = false;
     };
-  }, [prescriptionId, doctorNameParam, signatureParam]);
+  }, [prescriptionId, doctorNameParam, signatureParam, fromEditor]);
 
   // Auto-print when data is loaded
   useEffect(() => {
     if (autoPrint && !loading && prescriptionData) {
-      const timer = setTimeout(() => {
-        window.print();
+      let cancelled = false;
+      const timer = setTimeout(async () => {
+        const images = Array.from(document.querySelectorAll<HTMLImageElement>('.sig-img, .clinical-sketch-img'));
+        if (images.length) {
+          await Promise.race([
+            Promise.all(images.map((item) => item.decode().catch(() => {}))),
+            new Promise<void>((resolve) => setTimeout(resolve, 2000)),
+          ]);
+        }
+        if (!cancelled) window.print();
       }, 600);
-      return () => clearTimeout(timer);
+      return () => { cancelled = true; clearTimeout(timer); };
     }
   }, [autoPrint, loading, prescriptionData]);
 
@@ -524,13 +542,17 @@ function PrintPrescriptionContent() {
     'findings',
     'drawing_board',
     'medicines',
+    'procedure',
     'clinical_notes',
     'next_visit',
     'signature',
   ];
-  const effectiveOrder = prescriptionData.section_order && prescriptionData.section_order.length > 0
-    ? prescriptionData.section_order.filter((k) => k !== 'procedure')
+  const savedOrder = prescriptionData.section_order && prescriptionData.section_order.length > 0
+    ? prescriptionData.section_order
     : DEFAULT_PRINT_ORDER;
+  const effectiveOrder = enabledSections.procedure === true && !savedOrder.includes('procedure')
+    ? [...savedOrder, 'procedure']
+    : savedOrder;
 
   const renderVitals = () => {
     if (enabledSections.vitals === false || !hasVitals) return null;
@@ -810,13 +832,24 @@ function PrintPrescriptionContent() {
     );
   };
 
+  const renderProcedure = () => {
+    const items = prescriptionData.treatment_done || [];
+    if (enabledSections.procedure !== true || items.length === 0) return null;
+    return (
+      <div key="procedure" className="clinical-strip-section">
+        <span className="clinical-strip-lbl">Procedure Done:</span>
+        <span className="clinical-strip-val">
+          {items.map((item: any) => `${item.description || item.name || 'Procedure'}${Number(item.quantity) > 1 ? ` × ${item.quantity}` : ''}`).join(', ')}
+        </span>
+      </div>
+    );
+  };
+
   const renderClinicalNotes = () => {
     if (enabledSections.clinical_notes === false) return null;
     const hasAny = !!(
       prescriptionData.advice ||
       prescriptionData.procedure_advice ||
-      prescriptionData.dr_notes ||
-      prescriptionData.notes ||
       prescriptionData.diet_exercise ||
       prescriptionData.referral_doctor ||
       prescriptionData.investigation
@@ -838,12 +871,6 @@ function PrintPrescriptionContent() {
           <div style={{ marginBottom: '6px' }}>
             <div className="advice-heading">Procedure Advice / कार्यपद्धती सल्ला:</div>
             <div className="advice-content-body">{prescriptionData.procedure_advice}</div>
-          </div>
-        )}
-        {(prescriptionData.dr_notes || prescriptionData.notes) && (
-          <div style={{ marginBottom: '6px' }}>
-            <div className="advice-heading">Doctor Notes / विशेष सूचना:</div>
-            <div className="advice-content-body">{prescriptionData.dr_notes || prescriptionData.notes}</div>
           </div>
         )}
         {prescriptionData.investigation && (
@@ -913,14 +940,19 @@ function PrintPrescriptionContent() {
           @page {
             size: A4 portrait;
             margin: ${pageTopMargin}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;
+            @top-left { content: ""; }
+            @top-center { content: ""; }
+            @top-right { content: ""; }
+            @bottom-left { content: ""; }
+            @bottom-center { content: ""; }
+            @bottom-right { content: ""; }
           }
 
           html, body {
             margin: 0 !important;
             padding: 0 !important;
-            height: 100% !important;
-            max-height: 100% !important;
-            overflow: hidden !important;
+            height: auto !important;
+            overflow: visible !important;
             background: #fff !important;
             color: #000 !important;
             -webkit-print-color-adjust: exact !important;
@@ -937,34 +969,34 @@ function PrintPrescriptionContent() {
           .prescription-sheet {
             width: 100% !important;
             max-width: 100% !important;
-            height: ${pageHeightInsideMargins}mm !important;
-            max-height: ${pageHeightInsideMargins}mm !important;
-            min-height: ${pageHeightInsideMargins}mm !important;
+            height: auto !important;
+            max-height: none !important;
+            min-height: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: space-between !important;
+            display: block !important;
             box-sizing: border-box !important;
-            overflow: hidden !important;
-            page-break-after: avoid !important;
-            page-break-inside: avoid !important;
-            page-break-before: avoid !important;
-            break-after: avoid !important;
-            break-inside: avoid !important;
+            overflow: visible !important;
+            break-inside: auto !important;
           }
 
           .sheet-content {
-            height: 100% !important;
-            max-height: ${pageHeightInsideMargins}mm !important;
-            min-height: ${pageHeightInsideMargins}mm !important;
-            display: flex !important;
-            flex-direction: column !important;
-            justify-content: space-between !important;
-            overflow: hidden !important;
-            page-break-inside: avoid !important;
+            height: auto !important;
+            max-height: none !important;
+            min-height: 0 !important;
+            display: block !important;
+            overflow: visible !important;
+            break-inside: auto !important;
+          }
+
+          .sheet-top-and-body {
+            display: block !important;
+          }
+
+          .header-row, .patient-row {
+            break-inside: avoid;
           }
 
           .sheet-bottom-section {
@@ -974,7 +1006,7 @@ function PrintPrescriptionContent() {
           }
 
           .sheet-footer-fixed-bottom {
-            margin-top: auto !important;
+            margin-top: 2mm !important;
             page-break-inside: avoid !important;
             page-break-before: avoid !important;
           }
@@ -1688,7 +1720,7 @@ function PrintPrescriptionContent() {
                 case 'clinical_notes':
                   return renderClinicalNotes();
                 case 'procedure':
-                  return renderClinicalNotes();
+                  return renderProcedure();
                 case 'next_visit':
                   return renderNextVisit();
                 default:

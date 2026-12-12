@@ -34,6 +34,7 @@ interface PrescriptionLivePreviewProps {
   availableDoctors: DoctorOption[];
   includeSignature: boolean;
   medicines: MedicineEntry[];
+  treatmentItems?: { description: string; quantity: number }[];
   handlePrintablePrescription: () => void;
   loading: boolean;
   saving: boolean;
@@ -111,6 +112,7 @@ const DEFAULT_PRINT_ORDER = [
   'findings',
   'drawing_board',
   'medicines',
+  'procedure',
   'clinical_notes',
   'next_visit',
   'signature',
@@ -123,6 +125,7 @@ export default function PrescriptionLivePreview({
   availableDoctors,
   includeSignature,
   medicines,
+  treatmentItems = [],
   handlePrintablePrescription,
   loading,
   saving,
@@ -131,7 +134,6 @@ export default function PrescriptionLivePreview({
   findingsText,
   dietExercise,
   procedureAdvice,
-  drNotes,
   investigationText,
   testsRequested,
   referralDocName,
@@ -196,9 +198,10 @@ export default function PrescriptionLivePreview({
   const ga = (gestationalWeeks ? `${gestationalWeeks} weeks${gestationalDays ? ` ${gestationalDays} days` : ''}` : formData.gestational_age || '')?.trim();
   const hasVitals = !!(bpVal || spo2 || height || weight || pulse || temp || bmi || lmp || edd || ga);
 
-  const effectiveOrder = rxSectionOrder && rxSectionOrder.length > 0
-    ? rxSectionOrder.filter((k) => k !== 'procedure')
-    : DEFAULT_PRINT_ORDER;
+  const savedOrder = rxSectionOrder && rxSectionOrder.length > 0 ? rxSectionOrder : DEFAULT_PRINT_ORDER;
+  const effectiveOrder = enabledSections?.procedure === true && !savedOrder.includes('procedure')
+    ? [...savedOrder, 'procedure']
+    : savedOrder;
 
   // Individual Section Renderers for Dynamic Ordering
   const renderVitals = () => {
@@ -452,6 +455,16 @@ export default function PrescriptionLivePreview({
     );
   };
 
+  const renderProcedure = () => {
+    if (enabledSections?.procedure !== true || treatmentItems.length === 0) return null;
+    return (
+      <div key="procedure" className="flex gap-2 py-1.5 text-xs text-slate-900 border-b border-dashed border-slate-200">
+        <strong className="shrink-0">Procedure Done:</strong>
+        <span>{treatmentItems.map((item) => `${item.description}${item.quantity > 1 ? ` × ${item.quantity}` : ''}`).join(', ')}</span>
+      </div>
+    );
+  };
+
   const renderClinicalNotes = () => {
     if (enabledSections && enabledSections.clinical_notes === false) return null;
     const allInvestigations = [
@@ -459,7 +472,7 @@ export default function PrescriptionLivePreview({
       ...(testsRequested || []).map((t) => `${t.name}${t.by_when ? ` (By: ${t.by_when})` : ''}`),
     ].filter(Boolean).join(', ');
 
-    const hasAnyNote = !!(formData.advice || procedureAdvice || drNotes || dietExercise || referralText || allInvestigations);
+    const hasAnyNote = !!(formData.advice || procedureAdvice || dietExercise || referralText || allInvestigations);
     if (!hasAnyNote) return null;
 
 
@@ -482,16 +495,6 @@ export default function PrescriptionLivePreview({
             </div>
             <div className="text-slate-800 font-medium whitespace-pre-line mt-0.5">
               {procedureAdvice}
-            </div>
-          </div>
-        )}
-        {drNotes && (
-          <div>
-            <div className="font-bold text-black uppercase tracking-wider text-[11px]">
-              Doctor Notes / विशेष सूचना:
-            </div>
-            <div className="text-slate-800 font-medium whitespace-pre-line mt-0.5">
-              {drNotes}
             </div>
           </div>
         )}
@@ -712,6 +715,8 @@ export default function PrescriptionLivePreview({
                 return renderDrawingBoard();
               case 'medicines':
                 return renderMedicines();
+              case 'procedure':
+                return renderProcedure();
               case 'clinical_notes':
                 return renderClinicalNotes();
               case 'next_visit':

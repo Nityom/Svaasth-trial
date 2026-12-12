@@ -36,6 +36,7 @@ const PRINT_SECTIONS_CHECKLIST: ChecklistItem[] = [
   { key: 'findings', label: 'Clinical Findings & Examination', desc: 'Physical and systemic exam findings' },
   { key: 'drawing_board', label: 'Clinical Sketch / Drawing Board', desc: 'Anatomical sketch or diagram annotation' },
   { key: 'medicines', label: 'Prescribed Medicines Table', desc: '℞ Medicines, dosage, timing & frequency' },
+  { key: 'procedure', label: 'Procedure Done', desc: 'Print the procedures recorded for this visit, without charges' },
   { key: 'clinical_notes', label: 'Clinical Advice, Test & Investigations', desc: 'Special advice, diet recommendations & investigations' },
   { key: 'next_visit', label: 'Follow-Up / Next Visit Date', desc: 'Return schedule and elapsed days calculation' },
   { key: 'signature', label: 'Doctor Signature Image', desc: 'Official digital signature image and doctor name' },
@@ -52,6 +53,7 @@ export const DEFAULT_PRINT_ENABLED_SECTIONS: Record<string, boolean> = {
   findings: true,
   drawing_board: true,
   medicines: true,
+  procedure: false,
   clinical_notes: true,
   next_visit: true,
   signature: true,
@@ -80,8 +82,16 @@ export default function PrescriptionPrintModal({
     }
     return DEFAULT_PRINT_ENABLED_SECTIONS;
   });
+  const [includeProcedures, setIncludeProcedures] = useState(false);
+  React.useEffect(() => {
+    if (!isOpen) setIncludeProcedures(false);
+  }, [isOpen]);
 
-  const enabledSections: Record<string, boolean> = form?.enabledPrintSections || localEnabledSections;
+  const hasProcedures = Boolean(form?.treatmentItems?.length);
+  const enabledSections: Record<string, boolean> = {
+    ...(form?.enabledPrintSections || localEnabledSections),
+    procedure: hasProcedures && includeProcedures,
+  };
 
   const setEnabledSections = (
     updaterOrVal:
@@ -89,7 +99,10 @@ export default function PrescriptionPrintModal({
       | ((prev: Record<string, boolean>) => Record<string, boolean>)
   ) => {
     if (form?.saveEnabledPrintSections) {
-      form.saveEnabledPrintSections(updaterOrVal);
+      form.saveEnabledPrintSections((previous: Record<string, boolean>) => {
+        const next = typeof updaterOrVal === 'function' ? updaterOrVal(previous) : updaterOrVal;
+        return { ...next, procedure: false };
+      });
     } else {
       setLocalEnabledSections((prev) => {
         const next =
@@ -119,8 +132,9 @@ export default function PrescriptionPrintModal({
       itemMap.delete('header_footer');
     }
 
+    if (!hasProcedures) itemMap.delete('procedure');
     for (const key of rawOrder) {
-      if (key === 'procedure' || key === 'header_footer') continue;
+      if (key === 'header_footer') continue;
       const item = itemMap.get(key);
       if (item) {
         result.push(item);
@@ -130,11 +144,15 @@ export default function PrescriptionPrintModal({
     // Append any remaining items
     itemMap.forEach((item) => result.push(item));
     return result;
-  }, [form?.rxSectionOrder]);
+  }, [form?.rxSectionOrder, hasProcedures]);
 
   if (!isOpen) return null;
 
   const toggleSection = (key: string) => {
+    if (key === 'procedure') {
+      setIncludeProcedures((previous) => !previous);
+      return;
+    }
     setEnabledSections((prev) => ({
       ...prev,
       [key]: !prev[key],
@@ -142,6 +160,7 @@ export default function PrescriptionPrintModal({
   };
 
   const handleSelectAll = () => {
+    setIncludeProcedures(hasProcedures);
     const updated: Record<string, boolean> = {};
     orderedChecklist.forEach((s) => {
       updated[s.key] = true;
@@ -150,6 +169,7 @@ export default function PrescriptionPrintModal({
   };
 
   const handleMedicinesOnly = () => {
+    setIncludeProcedures(false);
     const updated: Record<string, boolean> = {};
     orderedChecklist.forEach((s) => {
       updated[s.key] = s.key === 'medicines' || s.key === 'signature';
@@ -297,7 +317,7 @@ export default function PrescriptionPrintModal({
               <div className="p-2.5 bg-amber-50/80 border border-amber-200 rounded-xl text-[11px] text-amber-900 flex items-start gap-2">
                 <Info className="w-4 h-4 text-amber-600 shrink-0 mt-0.5" />
                 <span className="leading-tight">
-                  <strong>Strict Exclusions:</strong> Doctor Notes and Treatment Done are kept private and never printed.
+                  <strong>Private by default:</strong> Doctor Notes are excluded. Procedure Done prints only if you select it above; charges stay off the prescription.
                 </span>
               </div>
             </div>
@@ -361,6 +381,7 @@ export default function PrescriptionPrintModal({
                   availableDoctors={form.availableDoctors}
                   includeSignature={enabledSections.signature !== false}
                   medicines={form.medicines}
+                  treatmentItems={form.treatmentItems}
                   handlePrintablePrescription={() => onConfirmPrint(enabledSections)}
                   loading={false}
                   saving={false}
