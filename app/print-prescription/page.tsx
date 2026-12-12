@@ -1182,23 +1182,49 @@ function PrintPrescriptionContent() {
 
         /* ── Patient Bar ── */
         .patient-row {
-          display: flex;
-          justify-content: space-between;
-          align-items: center;
-          padding: 6px 0 5px 0;
-          font-size: 11pt;
-          font-weight: 500;
-          color: #000000;
+          display: grid;
+          grid-template-columns: repeat(12, minmax(0, 1fr));
+          gap: 6px 12px;
+          padding: 7px 0;
+          border-top: 1px solid #cbd5e1;
+          border-bottom: 1px solid #cbd5e1;
+          color: #111827;
         }
 
-        .patient-info-left {
-          flex: 1;
-          letter-spacing: 0.1px;
+        .patient-field {
+          min-width: 0;
         }
 
-        .patient-date-right {
-          white-space: nowrap;
-          font-weight: 500;
+        .patient-field-id, .patient-field-age {
+          grid-column: span 3;
+        }
+
+        .patient-field-name {
+          grid-column: span 9;
+        }
+
+        .patient-field-phone {
+          grid-column: span 4;
+        }
+
+        .patient-field-date {
+          grid-column: span 5;
+        }
+
+        .patient-field-label {
+          display: block;
+          margin-bottom: 1px;
+          font-size: 8pt;
+          font-weight: 600;
+          color: #475569;
+        }
+
+        .patient-field-value {
+          display: block;
+          overflow-wrap: anywhere;
+          font-size: 10.5pt;
+          font-weight: 600;
+          line-height: 1.25;
         }
 
         /* ── Vitals Row (BP, SpO2, Height, Weight) ── */
@@ -1679,24 +1705,28 @@ function PrintPrescriptionContent() {
 
             {/* Patient Info Bar */}
             <div className="patient-row">
-              <div className="patient-info-left">
-                <span>{refNumber}</span>
-                {prescriptionData.token ? (
-                  <span style={{ marginLeft: '4px', fontSize: '8pt', fontWeight: 'bold' }}>
-                    [Token #{prescriptionData.token}]
-                  </span>
-                ) : null}{' '}
-                : <span>{patientNameFormatted}</span>{' '}
-                {(ageDisplay || sexDisplay) ? (
-                  <span>
-                    ({[ageDisplay, sexDisplay].filter(Boolean).join(', ')})
-                  </span>
-                ) : null}
-                {phoneDisplay ? <span> - {phoneDisplay}</span> : ''}
+              <div className="patient-field patient-field-id">
+                <span className="patient-field-label">Patient ID</span>
+                <span className="patient-field-value">{refNumber}</span>
               </div>
-              <div className="patient-date-right">
-                Date: {formatPrescriptionDate(prescriptionData.prescription_date)}
-                {printTimeFormatted ? ` | Time: ${printTimeFormatted}` : ''}
+              <div className="patient-field patient-field-name">
+                <span className="patient-field-label">Patient Name</span>
+                <span className="patient-field-value">{patientNameFormatted}</span>
+              </div>
+              <div className="patient-field patient-field-age">
+                <span className="patient-field-label">Age / Sex</span>
+                <span className="patient-field-value">{[ageDisplay, sexDisplay].filter(Boolean).join(' / ') || '—'}</span>
+              </div>
+              <div className="patient-field patient-field-phone">
+                <span className="patient-field-label">Phone</span>
+                <span className="patient-field-value">{phoneDisplay || '—'}</span>
+              </div>
+              <div className="patient-field patient-field-date">
+                <span className="patient-field-label">Date / Time</span>
+                <span className="patient-field-value">
+                  {formatPrescriptionDate(prescriptionData.prescription_date)}
+                  {printTimeFormatted ? ` · ${printTimeFormatted}` : ''}
+                </span>
               </div>
             </div>
 

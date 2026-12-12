@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useRef, useMemo } from 'react';
+import { createPortal } from 'react-dom';
 import { Search, X } from 'lucide-react';
 import { Medicine } from '@/services/medicine';
 
@@ -25,9 +26,10 @@ export default function MedicineSearchInput({
   const searchTerm = value || '';
   const [debouncedQuery, setDebouncedQuery] = useState(value || '');
   const [isOpen, setIsOpen] = useState(false);
-  const [openUpward, setOpenUpward] = useState(false);
+  const [dropdownPosition, setDropdownPosition] = useState<{ top: number; left: number; width: number } | null>(null);
   const [highlightedIndex, setHighlightedIndex] = useState(-1);
   const containerRef = useRef<HTMLDivElement>(null);
+  const dropdownRef = useRef<HTMLDivElement>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
   // Debounce the search query (180ms)
@@ -41,18 +43,29 @@ export default function MedicineSearchInput({
     };
   }, [searchTerm]);
 
-  // Detect whether to open dropdown upwards if near bottom of viewport
+  // Keep the list below the input, outside the table's scroll container.
   useEffect(() => {
-    if (isOpen && containerRef.current && typeof window !== 'undefined') {
+    if (!isOpen) return;
+
+    const updatePosition = () => {
+      if (!containerRef.current) return;
       const rect = containerRef.current.getBoundingClientRect();
-      const spaceBelow = window.innerHeight - rect.bottom;
-      if (spaceBelow < 260 && rect.top > 260) {
-        setOpenUpward(true);
-      } else {
-        setOpenUpward(false);
-      }
-    }
-  }, [isOpen, debouncedQuery]);
+      const width = Math.min(Math.max(rect.width, 340), 512, window.innerWidth - 16);
+      setDropdownPosition({
+        top: rect.bottom + window.scrollY + 6,
+        left: Math.max(8, Math.min(rect.left + window.scrollX, window.scrollX + window.innerWidth - width - 8)),
+        width,
+      });
+    };
+
+    updatePosition();
+    window.addEventListener('resize', updatePosition);
+    window.addEventListener('scroll', updatePosition, true);
+    return () => {
+      window.removeEventListener('resize', updatePosition);
+      window.removeEventListener('scroll', updatePosition, true);
+    };
+  }, [isOpen]);
 
   // Filter options based on debounced search query
   const filteredOptions = useMemo(() => {
@@ -87,7 +100,8 @@ export default function MedicineSearchInput({
   // Close dropdown when clicking outside
   useEffect(() => {
     const handleClickOutside = (event: MouseEvent) => {
-      if (containerRef.current && !containerRef.current.contains(event.target as Node)) {
+      if (containerRef.current && !containerRef.current.contains(event.target as Node) &&
+          !dropdownRef.current?.contains(event.target as Node)) {
         setIsOpen(false);
       }
     };
@@ -181,11 +195,11 @@ export default function MedicineSearchInput({
       </div>
 
       {/* Clean & Simple Search Dropdown */}
-      {isOpen && (
+      {isOpen && dropdownPosition && createPortal(
         <div
-          className={`absolute left-0 w-full min-w-[340px] max-w-lg bg-white border border-slate-300 rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 z-[100] ${
-            openUpward ? 'bottom-full mb-1.5' : 'top-full mt-1.5'
-          }`}
+          ref={dropdownRef}
+          style={dropdownPosition}
+          className="absolute bg-white border border-slate-300 rounded-xl shadow-2xl max-h-72 overflow-y-auto divide-y divide-slate-100 z-[100]"
         >
           {filteredOptions.length > 0 ? (
             <div>
@@ -232,7 +246,8 @@ export default function MedicineSearchInput({
               No registered medicine matching &quot;{searchTerm}&quot; (custom name will be used)
             </div>
           )}
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

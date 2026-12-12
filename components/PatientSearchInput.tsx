@@ -116,6 +116,10 @@ export default function PatientSearchInput({
     let val = e.target.value;
     if (searchType === 'phone') {
       val = val.replace(/\D/g, '').slice(0, 10);
+    } else {
+      val = val.replace(/(^|[\s'-])(\p{L})/gu, (_, separator: string, letter: string) =>
+        separator + letter.toLocaleUpperCase()
+      );
     }
     setSearchTerm(val);
     onChange(val);
@@ -202,6 +206,7 @@ export default function PatientSearchInput({
           onKeyDown={handleKeyDown}
           placeholder={placeholder}
           autoComplete="off"
+          autoCapitalize={searchType === 'name' ? 'words' : 'off'}
           role="combobox"
           aria-expanded={isOpen && filteredOptions.length > 0}
           aria-autocomplete="list"
