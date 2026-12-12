@@ -1448,9 +1448,7 @@ export function usePrescriptionForm() {
     if (!visit) return;
     const visitId = visit._id || visit.id;
     if (visitId) {
-      window.open(`/print-prescription?id=${visitId}`, '_blank');
-    } else {
-      window.print();
+      window.open(`/print-prescription?id=${encodeURIComponent(String(visitId))}&autoPrint=true`, '_blank');
     }
   }, []);
 
@@ -1834,7 +1832,7 @@ export function usePrescriptionForm() {
 
   // Save Prescription to Database & Convex
   const savePrescriptionToDatabase = async (
-    options: { skipOperationalSideEffects?: boolean; skipWhatsApp?: boolean } = {}
+    options: { skipOperationalSideEffects?: boolean; skipWhatsApp?: boolean; printSections?: Record<string, boolean> } = {}
   ): Promise<any> => {
     try {
       if (loadingProcedureData || procedureLoadError) throw new Error(procedureLoadError || 'Wait for saved procedures and billing to load before saving.');
@@ -1929,6 +1927,11 @@ export function usePrescriptionForm() {
           lmp: lmpDate,
           edd: eddDate,
           gestational_age: gestationalWeeks ? `${gestationalWeeks}w ${gestationalDays}d` : '',
+        },
+        section_order: rxSectionOrder,
+        enabled_sections: {
+          ...(options.printSections || enabledPrintSections),
+          signature: includeSignature && (options.printSections || enabledPrintSections).signature !== false,
         },
       };
 
@@ -2281,7 +2284,7 @@ export function usePrescriptionForm() {
 
     if (formData.patientName) {
       try {
-        const saved = await savePrescriptionToDatabase({ skipWhatsApp: true });
+        const saved = await savePrescriptionToDatabase({ skipWhatsApp: true, printSections: finalEnabledSections });
         if (!saved?.id) { printWindow?.close(); return; }
         currentId = saved.id;
       } catch (saveErr) {

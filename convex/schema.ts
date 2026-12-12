@@ -102,6 +102,8 @@ export default defineSchema({
     doctor_name: v.optional(v.string()),
     vitals: v.optional(v.any()),
     opd_visit_id: v.optional(v.string()),
+    section_order: v.optional(v.array(v.string())),
+    enabled_sections: v.optional(v.any()),
   })
     .index("by_phone", ["phone_number"])
     .index("by_date", ["prescription_date"])

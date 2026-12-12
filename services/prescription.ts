@@ -96,6 +96,8 @@ export interface Prescription {
   doctor_name?: string;
   opd_visit_id?: string;
   vitals?: any;
+  section_order?: string[];
+  enabled_sections?: Record<string, boolean>;
   created_at?: string;
   updated_at?: string;
   bills?: Bill[];

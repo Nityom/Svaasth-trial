@@ -219,7 +219,10 @@ function PrintPrescriptionContent() {
     if (prescriptionData?.enabled_sections?.header_footer !== undefined && headerFooterParam === null) {
       setIncludeHeaderFooter(prescriptionData.enabled_sections.header_footer !== false);
     }
-  }, [prescriptionData, headerFooterParam]);
+    if (prescriptionData?.enabled_sections?.signature !== undefined && includeSigParam === null) {
+      setIncludeSignature(prescriptionData.enabled_sections.signature !== false);
+    }
+  }, [prescriptionData, headerFooterParam, includeSigParam]);
 
   useEffect(() => {
     let isMounted = true;

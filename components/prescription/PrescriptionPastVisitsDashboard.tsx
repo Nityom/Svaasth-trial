@@ -456,12 +456,14 @@ export default function PrescriptionPastVisitsDashboard({
             <button
               type="button"
               onClick={() => {
-                if (onPrintPastVisit && activeVisit) {
-                  onPrintPastVisit(activeVisit);
-                } else {
-                  window.print();
+                if (!activeVisit) return;
+                if (onPrintPastVisit) onPrintPastVisit(activeVisit);
+                else {
+                  const visitId = activeVisit._id || activeVisit.id;
+                  if (visitId) window.open(`/print-prescription?id=${encodeURIComponent(String(visitId))}&autoPrint=true`, '_blank');
                 }
               }}
+              disabled={!activeVisit}
               className="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-lg border border-slate-200 bg-white text-xs font-bold text-slate-700 hover:bg-slate-50 hover:border-slate-300 transition shadow-2xs cursor-pointer"
             >
               <Printer className="w-3.5 h-3.5 text-slate-500" />

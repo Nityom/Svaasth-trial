@@ -299,6 +299,8 @@ export const create = mutation({
         doctor_name: v.optional(v.string()),
         vitals: v.optional(v.any()),
         opd_visit_id: v.optional(v.string()),
+        section_order: v.optional(v.array(v.string())),
+        enabled_sections: v.optional(v.any()),
         billing: billingArgs,
     },
     handler: async (ctx, args) => {
@@ -412,6 +414,8 @@ export const update = mutation({
         doctor_name: v.optional(v.string()),
         vitals: v.optional(v.any()),
         opd_visit_id: v.optional(v.string()),
+        section_order: v.optional(v.array(v.string())),
+        enabled_sections: v.optional(v.any()),
         billing: billingArgs,
     },
     handler: async (ctx, args) => {
