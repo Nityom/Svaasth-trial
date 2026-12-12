@@ -35,10 +35,11 @@ export const list = query({
     if (!validDate(startDate) || !validDate(endDate) || startDate > endDate) throw new Error("Select a valid date range.");
     const startMs = Date.parse(`${startDate}T00:00:00+05:30`);
     const endMs = Date.parse(`${endDate}T00:00:00+05:30`) + 86_400_000;
-    const [prescriptions, visits, manual] = await Promise.all([
+    const [prescriptions, visits, manual, overrides] = await Promise.all([
       ctx.db.query("prescriptions").withIndex("by_date", (q) => q.gte("prescription_date", startDate).lte("prescription_date", endDate)).collect(),
       ctx.db.query("opd_queue").withIndex("by_registered_at", (q) => q.gte("registeredAt", new Date(startMs).toISOString()).lt("registeredAt", new Date(endMs).toISOString())).collect(),
       ctx.db.query("daily_case_manual").withIndex("by_service_date", (q) => q.gte("service_date", startDate).lte("service_date", endDate)).collect(),
+      ctx.db.query("daily_case_overrides").withIndex("by_service_date", (q) => q.gte("service_date", startDate).lte("service_date", endDate)).collect(),
     ]);
 
     const cases: RegisterCase[] = [];
@@ -86,7 +87,67 @@ export const list = query({
     const rows = cases.flatMap((item) => item.receipts.length
       ? item.receipts.map((receipt) => ({ ...item, receiptId: receipt.id, feesReceived: receipt.amount, receiptDate: receipt.date, paymentStatus: item.due > 0 ? "Partial" : "Paid" }))
       : [{ ...item, receiptId: "", feesReceived: 0, receiptDate: "", paymentStatus: item.billed > 0 ? "Pending" : "Free" }]);
-    return rows;
+    const byRowKey = new Map(overrides.map(item => [item.row_key, item]));
+    const caseDeltas = new Map<string, number>();
+    for (const row of rows) {
+      const correctedAmount = byRowKey.get(`${row.caseId}:${row.receiptId}`)?.fees_received;
+      if (correctedAmount !== undefined) caseDeltas.set(row.caseId, (caseDeltas.get(row.caseId) || 0) + row.feesReceived - correctedAmount);
+    }
+    return rows.flatMap(row => {
+      const override = byRowKey.get(`${row.caseId}:${row.receiptId}`);
+      if (row.source === "Manual") return [row];
+      const due = Math.max(0, roundMoney(row.due + (caseDeltas.get(row.caseId) || 0)));
+      if (!override) return [{ ...row, due, paymentStatus: row.feesReceived > 0 ? (due > 0 ? "Partial" : "Paid") : row.billed > 0 ? "Pending" : "Free" }];
+      if (override.hidden) return [];
+      const feesReceived = override.fees_received ?? row.feesReceived;
+      const receiptDate = override.receipt_date ?? row.receiptDate;
+      return [{ ...row,
+        patientName: override.patient_name ?? row.patientName,
+        patientReference: override.patient_reference ?? row.patientReference,
+        patientPhone: override.patient_phone ?? row.patientPhone,
+        patientAge: override.patient_age ?? row.patientAge,
+        patientSex: override.patient_sex ?? row.patientSex,
+        service: override.service ?? row.service,
+        doctor: override.doctor ?? row.doctor,
+        feesReceived, receiptDate, due,
+        paymentStatus: feesReceived > 0 ? (due > 0 ? "Partial" : "Paid") : row.billed > 0 ? "Pending" : "Free",
+      }];
+    });
+  },
+});
+
+const generatedFields = {
+  rowKey: v.string(), serviceDate: v.string(), patientName: v.string(),
+  patientReference: v.string(), patientPhone: v.string(), patientAge: v.string(), patientSex: v.string(),
+  service: v.string(), doctor: v.string(), feesReceived: v.number(), receiptDate: v.string(),
+  actor: v.string(), reason: v.string(),
+};
+
+export const correctGenerated = mutation({
+  args: generatedFields,
+  handler: async (ctx, args) => {
+    if (!/^(prescription|opd):.+:/.test(args.rowKey) || !validDate(args.serviceDate) || !args.patientName.trim() || !args.service.trim() || !args.reason.trim()) throw new Error("Complete the correction and its reason.");
+    if (!Number.isFinite(args.feesReceived) || args.feesReceived < 0 || (args.feesReceived > 0 && !validDate(args.receiptDate)) || (args.receiptDate && !validDate(args.receiptDate))) throw new Error("Enter a valid fee and receipt date.");
+    const existing = await ctx.db.query("daily_case_overrides").withIndex("by_row_key", q => q.eq("row_key", args.rowKey)).unique();
+    if (existing?.hidden) throw new Error("This register row was deleted.");
+    if (existing && existing.service_date !== args.serviceDate) throw new Error("The service date cannot be changed for a linked case.");
+    const after = { row_key: args.rowKey, service_date: args.serviceDate, patient_name: args.patientName.trim(), patient_reference: args.patientReference.trim(), patient_phone: args.patientPhone.trim(), patient_age: args.patientAge.trim(), patient_sex: args.patientSex.trim(), service: args.service.trim(), doctor: args.doctor.trim(), fees_received: roundMoney(args.feesReceived), receipt_date: args.receiptDate, hidden: false, updated_at: Date.now() };
+    if (existing) await ctx.db.patch(existing._id, after);
+    else await ctx.db.insert("daily_case_overrides", after);
+    await ctx.db.insert("daily_case_override_audit", { row_key: args.rowKey, action: "CORRECTED", actor: args.actor.trim() || "Unknown user", reason: args.reason.trim(), before: existing ?? { row_key: args.rowKey, source: "clinical record" }, after, changed_at: after.updated_at });
+  },
+});
+
+export const cancelGenerated = mutation({
+  args: { rowKey: v.string(), serviceDate: v.string(), reason: v.string(), actor: v.string() },
+  handler: async (ctx, args) => {
+    if (!/^(prescription|opd):.+:/.test(args.rowKey) || !validDate(args.serviceDate) || !args.reason.trim()) throw new Error("Enter a reason for deletion.");
+    const existing = await ctx.db.query("daily_case_overrides").withIndex("by_row_key", q => q.eq("row_key", args.rowKey)).unique();
+    if (existing?.hidden) throw new Error("This register row was already deleted.");
+    const after = { hidden: true, updated_at: Date.now() };
+    if (existing) await ctx.db.patch(existing._id, after);
+    else await ctx.db.insert("daily_case_overrides", { row_key: args.rowKey, service_date: args.serviceDate, ...after });
+    await ctx.db.insert("daily_case_override_audit", { row_key: args.rowKey, action: "CANCELLED", actor: args.actor.trim() || "Unknown user", reason: args.reason.trim(), before: existing ?? { row_key: args.rowKey, source: "clinical record" }, after, changed_at: after.updated_at });
   },
 });
 

@@ -92,6 +92,7 @@ export default defineSchema({
     diagnosis: v.optional(v.string()),
     treatment_plan: v.optional(v.any()), // JSON array
     findings: v.optional(v.string()),
+    obstetric_history: v.optional(v.string()),
     oral_exam_notes: v.optional(v.string()),
     selected_teeth: v.optional(v.any()), // JSON
     medicines: v.optional(v.any()), // JSON
@@ -243,6 +244,32 @@ export default defineSchema({
     after: v.optional(v.any()),
     changed_at: v.number(),
   }).index("by_entry", ["entry_id"]),
+
+  daily_case_overrides: defineTable({
+    row_key: v.string(),
+    service_date: v.string(),
+    patient_name: v.optional(v.string()),
+    patient_reference: v.optional(v.string()),
+    patient_phone: v.optional(v.string()),
+    patient_age: v.optional(v.string()),
+    patient_sex: v.optional(v.string()),
+    service: v.optional(v.string()),
+    doctor: v.optional(v.string()),
+    fees_received: v.optional(v.number()),
+    receipt_date: v.optional(v.string()),
+    hidden: v.boolean(),
+    updated_at: v.number(),
+  }).index("by_row_key", ["row_key"]).index("by_service_date", ["service_date"]),
+
+  daily_case_override_audit: defineTable({
+    row_key: v.string(),
+    action: v.union(v.literal("CORRECTED"), v.literal("CANCELLED")),
+    actor: v.string(),
+    reason: v.string(),
+    before: v.any(),
+    after: v.any(),
+    changed_at: v.number(),
+  }).index("by_row_key", ["row_key"]),
 
   appointments: defineTable({
     name: v.optional(v.string()),
@@ -757,6 +784,7 @@ export default defineSchema({
     dr_notes: v.optional(v.string()),
     quick_notes: v.optional(v.string()),
     findings: v.optional(v.string()),
+    obstetric_history: v.optional(v.string()),
     procedure_advice: v.optional(v.string()),
     diet_exercise: v.optional(v.string()),
     investigations: v.optional(v.string()),

@@ -2,6 +2,7 @@ import { mutation, query } from "./_generated/server";
 import { v } from "convex/values";
 import { requireBillEncounter } from "./paymentValidation";
 import { clinicDay } from "./clinicDate";
+import { billLines, splitReceipt } from "./collectionClassification";
 
 function collectionMethod(mode?: string): string {
     const label = mode?.trim();
@@ -60,15 +61,30 @@ export const todayCollections = query({
             const billId = ctx.db.normalizeId("bills", receipt.bill_id);
             const bill = billId ? await ctx.db.get(billId) : null;
             const patient = await findPatient(bill?.reference_number, receipt.patient_id);
-            return {
-                id: String(receipt._id),
+            const noteDoctor = bill?.notes?.match(/Doctor:\s*([^•|\n]+)/i)?.[1]?.trim() || "";
+            let doctor = noteDoctor;
+            if (!doctor && bill?.prescription_id?.startsWith("OPD_VISIT:")) {
+                const visit = await ctx.db.query("opd_queue").withIndex("by_queue_id", q => q.eq("queue_id", bill.prescription_id.slice(10))).first();
+                doctor = visit?.doctor || "";
+            }
+            if (!doctor && bill?.prescription_id) {
+                const prescriptionId = ctx.db.normalizeId("prescriptions", bill.prescription_id);
+                const prescription = prescriptionId ? await ctx.db.get(prescriptionId) : null;
+                doctor = prescription?.doctor_name || "";
+            }
+            const lines = splitReceipt(receipt.amount, billLines(bill?.items));
+            return lines.map((line, index) => ({
+                id: `${receipt._id}:${index}`,
                 name: patient?.name || "Patient",
                 uhid: patient?.reference_number || bill?.reference_number || "",
+                doctor,
+                category: bill?.prescription_id === "IPD_DIRECT" ? "Other" as const : line.category,
+                service: line.service,
                 method: collectionMethod(receipt.payment_method),
-                amount: receipt.amount,
+                amount: line.amount,
                 receiptNumber: receipt.receipt_number || "",
                 recordedAt: receipt._creationTime,
-            };
+            }));
         }));
         const freeVisits = await Promise.all(visits
             .filter((visit) =>
@@ -81,6 +97,9 @@ export const todayCollections = query({
                     id: String(visit._id),
                     name: patient?.name || visit.name,
                     uhid: visit.uhid,
+                    doctor: visit.doctor,
+                    category: "Consultation" as const,
+                    service: "Free OPD consultation",
                     method: "Free / Exempt",
                     amount: 0,
                     receiptNumber: "",
@@ -88,7 +107,7 @@ export const todayCollections = query({
                 };
             }));
 
-        return [...payments, ...freeVisits].sort((a, b) => b.recordedAt - a.recordedAt);
+        return [...payments.flat(), ...freeVisits].sort((a, b) => b.recordedAt - a.recordedAt);
     },
 });
 

@@ -13,6 +13,7 @@ import type * as auth from "../auth.js";
 import type * as bills from "../bills.js";
 import type * as clinicDate from "../clinicDate.js";
 import type * as clinical_templates from "../clinical_templates.js";
+import type * as collectionClassification from "../collectionClassification.js";
 import type * as consumables from "../consumables.js";
 import type * as daily_case_register from "../daily_case_register.js";
 import type * as doctors from "../doctors.js";
@@ -48,6 +49,7 @@ declare const fullApi: ApiFromModules<{
   bills: typeof bills;
   clinicDate: typeof clinicDate;
   clinical_templates: typeof clinical_templates;
+  collectionClassification: typeof collectionClassification;
   consumables: typeof consumables;
   daily_case_register: typeof daily_case_register;
   doctors: typeof doctors;

@@ -16,7 +16,7 @@ export interface ClinicalSectionPreset {
 const normalizeSavedText = (value: string) => value.trim().replace(/\s+/g, ' ').toLocaleLowerCase();
 
 const savedContentKey = (sectionKey: string, data: any): string | null => {
-  if (sectionKey === 'findings' || sectionKey === 'advice') {
+  if (sectionKey === 'findings' || sectionKey === 'advice' || sectionKey === 'obstetric_history') {
     return typeof data === 'string' ? normalizeSavedText(data) : null;
   }
   if (sectionKey === 'tests_requested') {
@@ -44,6 +44,7 @@ const uniqueSavedTemplates = (sectionKey: string, templates: ClinicalSectionPres
 export const CLINICAL_SECTION_PRESETS: Record<string, ClinicalSectionPreset[]> = {
   complaints: [],
   findings: [],
+  obstetric_history: [],
   diagnosis: [],
   procedure_done: [],
   dr_notes: [],
@@ -72,6 +73,7 @@ export interface ClinicalSectionMeta {
 export const ALL_CLINICAL_SECTION_KEYS = [
   'complaints',
   'findings',
+  'obstetric_history',
   'diagnosis',
   'procedure_done',
   'dr_notes',
@@ -94,6 +96,13 @@ export const SECTION_METADATA: Record<string, ClinicalSectionMeta> = {
     category: 'Clinical History',
     description: 'Patient symptoms and complaints',
     dataType: 'complaints',
+  },
+  obstetric_history: {
+    key: 'obstetric_history',
+    title: 'Obstetric History',
+    category: 'Obstetrics & Gynaecology',
+    description: 'Previous pregnancies, deliveries, and outcomes',
+    dataType: 'text',
   },
   findings: {
     key: 'findings',
@@ -339,7 +348,7 @@ export function saveSectionCustomTemplate(
   return newPreset;
 }
 
-export function rememberClinicalText(sectionKey: 'findings' | 'advice', text: string, category = 'General'): void {
+export function rememberClinicalText(sectionKey: 'findings' | 'advice' | 'obstetric_history', text: string, category = 'General'): void {
   const value = text.trim();
   if (value.length < 2) return;
   saveSectionCustomTemplate(sectionKey, value.slice(0, 60), value, category);
