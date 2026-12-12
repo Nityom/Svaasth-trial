@@ -501,10 +501,6 @@ const PrintableBill: React.FC<PrintableBillProps> = ({
             <span>{formatCurrency(amountPaid)}</span>
           </div>
           <div className="flex justify-between text-gray-700"><span>Payment mode:</span><span>{paymentTransactions.length ? Array.from(new Set(paymentTransactions.map(t => t.payment_method || 'Not recorded'))).join(', ') : 'Not recorded'}</span></div>
-          <div className="flex justify-between font-bold border-t border-gray-800 pt-0.5 text-[8px]">
-            <span>Balance:</span>
-            <span className={balance > 0 ? 'text-red-600' : 'text-emerald-700'}>{formatCurrency(balance)}</span>
-          </div>
         </div>
 
         {/* Signature */}
@@ -671,10 +667,6 @@ const PrintableBill: React.FC<PrintableBillProps> = ({
               </div>
             )}
 
-            <div className="flex justify-between font-bold border-t-2 border-gray-800 pt-0.5 text-[10px]">
-              <span className="text-gray-900">Balance:</span>
-              <span className={balance > 0 ? 'text-red-600' : 'text-emerald-700'}>{formatCurrency(balance)}</span>
-            </div>
           </div>
         </div>
 
@@ -880,10 +872,6 @@ const PrintableBill: React.FC<PrintableBillProps> = ({
               </div>
             )}
 
-            <div className="flex justify-between border-t-2 border-gray-800 pt-1.5 text-sm font-bold">
-              <span className="text-gray-900">Balance</span>
-              <span className={balance > 0 ? 'text-red-600' : 'text-emerald-700'}>{formatCurrency(balance)}</span>
-            </div>
           </div>
         </div>
       </div>

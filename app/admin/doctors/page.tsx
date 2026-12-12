@@ -135,6 +135,7 @@ export default function DoctorManagementPage() {
     medicine_cost: number;
     crown_cap_cost: number;
     xray_cost: number;
+    minor_ot_cost: number;
     consultation_cost: number;
     braces_cost: number;
     total_excluded: number;
@@ -155,6 +156,7 @@ export default function DoctorManagementPage() {
     medicine_cost: 0,
     crown_cap_cost: 0,
     xray_cost: 0,
+    minor_ot_cost: 0,
     consultation_cost: 0,
     braces_cost: 0,
     total_excluded: 0,
@@ -364,9 +366,10 @@ export default function DoctorManagementPage() {
     const medCost = revenueData.medicineCost;
     const crownCapCost = revenueData.crownCapCost;
     const xrayCost = revenueData.xrayCost;
+    const minorOtCost = revenueData.minorOtCost || 0;
     const consultCost = revenueData.consultationCost;
     const bracesCost = revenueData.bracesCost;
-    const totalExcluded = isFullRev ? revenueData.totalExcluded : (medCost + crownCapCost + xrayCost + consultCost + bracesCost);
+    const totalExcluded = isFullRev ? revenueData.totalExcluded : (medCost + crownCapCost + xrayCost + minorOtCost + consultCost + bracesCost);
     const eligibleRev = revenueData.eligibleRevenue;
     const comm = revenueData.commissionPercentage;
     const payable = revenueData.amountPayable;
@@ -379,6 +382,7 @@ export default function DoctorManagementPage() {
       medicine_cost: medCost,
       crown_cap_cost: crownCapCost,
       xray_cost: xrayCost,
+      minor_ot_cost: minorOtCost,
       consultation_cost: consultCost,
       braces_cost: bracesCost,
       total_excluded: totalExcluded,
@@ -412,6 +416,7 @@ export default function DoctorManagementPage() {
         medicine_cost: payoutForm.medicine_cost,
         crown_cap_cost: payoutForm.crown_cap_cost,
         xray_cost: payoutForm.xray_cost,
+        minor_ot_cost: payoutForm.minor_ot_cost,
         consultation_cost: payoutForm.consultation_cost,
         braces_cost: payoutForm.braces_cost,
         total_excluded: payoutForm.total_excluded,
@@ -617,7 +622,7 @@ export default function DoctorManagementPage() {
                   <p className="text-2xl font-bold text-red-700 mt-2">
                     -₹{individualDoctorRevenue.totalExcluded.toLocaleString()}
                   </p>
-                  <p className="text-xs text-red-500 mt-1">Meds, Crowns, X-ray, OPD, Braces</p>
+                  <p className="text-xs text-red-500 mt-1">Meds, Crowns, X-ray, Minor OT, OPD, Braces</p>
                 </div>
 
                 <div className="bg-emerald-50/70 p-5 rounded-2xl border border-emerald-100 shadow-sm">
@@ -661,7 +666,7 @@ export default function DoctorManagementPage() {
                   <div>
                     <h3 className="text-lg font-bold text-gray-900">Monthly Revenue Calculation Breakdown</h3>
                     <p className="text-xs text-gray-500 mt-0.5">
-                      Formula: Eligible Revenue = Total Revenue − Meds − Crown/Cap − X-ray − Consultation − Braces
+                      Formula: Eligible Revenue = Total Revenue − Meds − Crown/Cap − X-ray − Minor OT − Consultation − Braces
                     </p>
                   </div>
                   <span className="text-xs bg-emerald-50 text-emerald-700 font-semibold px-3 py-1 rounded-full border border-emerald-100">
@@ -701,6 +706,12 @@ export default function DoctorManagementPage() {
                           <td className="px-5 py-2.5 pl-8">X-Ray (OPG / IOPAR)</td>
                           <td className="px-5 py-2.5 text-right font-medium">
                             -₹{individualDoctorRevenue.xrayCost.toLocaleString()}
+                          </td>
+                        </tr>
+                        <tr className="text-red-600 bg-red-50/30">
+                          <td className="px-5 py-2.5 pl-8">Minor OT Charges</td>
+                          <td className="px-5 py-2.5 text-right font-medium">
+                            -₹{(individualDoctorRevenue.minorOtCost || 0).toLocaleString()}
                           </td>
                         </tr>
                         <tr className="text-red-600 bg-red-50/30">
@@ -770,6 +781,7 @@ export default function DoctorManagementPage() {
                           <th className="px-4 py-3 text-right text-red-600">Meds</th>
                           <th className="px-4 py-3 text-right text-red-600">Crown</th>
                           <th className="px-4 py-3 text-right text-red-600">X-Ray</th>
+                          <th className="px-4 py-3 text-right text-red-600">Minor OT</th>
                           <th className="px-4 py-3 text-right text-red-600">Consult</th>
                           <th className="px-4 py-3 text-right text-red-600">Braces</th>
                           <th className="px-4 py-3 text-right text-red-600">RPD/FPD/Impl.</th>
@@ -799,6 +811,9 @@ export default function DoctorManagementPage() {
                             </td>
                             <td className="px-4 py-3 text-right text-red-600">
                               {rx.xray_cost > 0 ? `-₹${rx.xray_cost}` : "-"}
+                            </td>
+                            <td className="px-4 py-3 text-right text-red-600">
+                              {rx.minor_ot_cost && rx.minor_ot_cost > 0 ? `-₹${rx.minor_ot_cost}` : "-"}
                             </td>
                             <td className="px-4 py-3 text-right text-red-600">
                               {rx.consultation_cost > 0 ? `-₹${rx.consultation_cost}` : "-"}

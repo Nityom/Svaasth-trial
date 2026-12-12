@@ -74,6 +74,19 @@ interface PrescriptionData {
   enabled_sections?: Record<string, boolean>;
 }
 
+// The reference layout uses a 1300-unit page: left 115, right 60,
+// header 176 and footer 20. Keep the same proportions on A4 (297 mm high).
+const referencePageHeight = 1300;
+const a4HeightMm = 297;
+const referenceToMm = (value: number) => Math.round((value * a4HeightMm / referencePageHeight) * 10) / 10;
+const defaultPrintMargins = {
+  top: referenceToMm(176),
+  bottom: referenceToMm(20),
+  left: referenceToMm(115),
+  right: referenceToMm(60),
+};
+const printMarginsStorageKey = 'bhalme_rx_letterhead_margins_v5';
+
 const getSignatureSrc = (sig?: string) => {
   if (!sig || typeof sig !== 'string') return '/sign.png';
   if (sig.startsWith('data:') || sig.startsWith('http://') || sig.startsWith('https://')) {
@@ -135,6 +148,7 @@ function PrintPrescriptionContent() {
   const doctorNameParam = searchParams.get('doctorName') || 'Dr. Rajesh Gandhi';
   const includeSigParam = searchParams.get('includeSignature');
   const headerFooterParam = searchParams.get('headerFooter');
+  const autoPrint = searchParams.get('autoPrint') === 'true';
 
   const [prescriptionData, setPrescriptionData] = useState<PrescriptionData | null>(null);
   const [includeSignature, setIncludeSignature] = useState<boolean>(includeSigParam !== 'false');
@@ -143,23 +157,23 @@ function PrintPrescriptionContent() {
     return true;
   });
 
-  // Configurable letterhead paper margins in mm (2cm = 20mm left margin)
+  // Configurable letterhead paper margins in mm, initialized from the reference layout.
   const [margins, setMargins] = useState<{ top: number; bottom: number; left: number; right: number }>(() => {
     if (typeof window !== 'undefined') {
       try {
-        const saved = localStorage.getItem('bhalme_rx_letterhead_margins_v4');
+        const saved = localStorage.getItem(printMarginsStorageKey);
         if (saved) {
           const parsed = JSON.parse(saved);
           return {
-            top: parsed.top ?? 50,
-            bottom: parsed.bottom !== undefined && parsed.bottom <= 15 ? parsed.bottom : 8,
-            left: Math.max(parsed.left ?? 20, 20),
-            right: parsed.right ?? 5,
+            top: parsed.top ?? defaultPrintMargins.top,
+            bottom: parsed.bottom ?? defaultPrintMargins.bottom,
+            left: parsed.left ?? defaultPrintMargins.left,
+            right: parsed.right ?? defaultPrintMargins.right,
           };
         }
       } catch {}
     }
-    return { top: 50, bottom: 8, left: 20, right: 5 };
+    return defaultPrintMargins;
   });
 
   const updateMargin = (key: 'top' | 'bottom' | 'left' | 'right', val: number) => {
@@ -167,12 +181,15 @@ function PrintPrescriptionContent() {
       const next = { ...prev, [key]: val };
       if (typeof window !== 'undefined') {
         try {
-          localStorage.setItem('bhalme_rx_letterhead_margins_v4', JSON.stringify(next));
+          localStorage.setItem(printMarginsStorageKey, JSON.stringify(next));
         } catch {}
       }
       return next;
     });
   };
+
+  const pageTopMargin = includeHeaderFooter ? 5 : margins.top;
+  const pageHeightInsideMargins = a4HeightMm - pageTopMargin - margins.bottom;
 
   const [resolvedSignature, setResolvedSignature] = useState<string>(signatureParam);
   const [resolvedDoctorName, setResolvedDoctorName] = useState<string>(doctorNameParam);
@@ -382,13 +399,13 @@ function PrintPrescriptionContent() {
 
   // Auto-print when data is loaded
   useEffect(() => {
-    if (!loading && prescriptionData) {
+    if (autoPrint && !loading && prescriptionData) {
       const timer = setTimeout(() => {
         window.print();
       }, 600);
       return () => clearTimeout(timer);
     }
-  }, [loading, prescriptionData]);
+  }, [autoPrint, loading, prescriptionData]);
 
   // Auto-close tab after print dialog closes
   useEffect(() => {
@@ -895,7 +912,7 @@ function PrintPrescriptionContent() {
         @media print {
           @page {
             size: A4 portrait;
-            margin: ${includeHeaderFooter ? `5mm ${margins.right || 5}mm 5mm ${margins.left || 20}mm` : `${margins.top}mm ${margins.right || 5}mm ${margins.bottom}mm ${margins.left || 20}mm`};
+            margin: ${pageTopMargin}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;
           }
 
           html, body {
@@ -920,9 +937,9 @@ function PrintPrescriptionContent() {
           .prescription-sheet {
             width: 100% !important;
             max-width: 100% !important;
-            height: ${includeHeaderFooter ? '268mm' : `calc(297mm - ${margins.top + margins.bottom}mm)`} !important;
-            max-height: ${includeHeaderFooter ? '268mm' : `calc(297mm - ${margins.top + margins.bottom}mm)`} !important;
-            min-height: ${includeHeaderFooter ? '268mm' : `calc(297mm - ${margins.top + margins.bottom}mm)`} !important;
+            height: ${pageHeightInsideMargins}mm !important;
+            max-height: ${pageHeightInsideMargins}mm !important;
+            min-height: ${pageHeightInsideMargins}mm !important;
             margin: 0 !important;
             padding: 0 !important;
             box-shadow: none !important;
@@ -941,8 +958,8 @@ function PrintPrescriptionContent() {
 
           .sheet-content {
             height: 100% !important;
-            max-height: ${includeHeaderFooter ? '268mm' : `calc(297mm - ${margins.top + margins.bottom}mm)`} !important;
-            min-height: ${includeHeaderFooter ? '268mm' : `calc(297mm - ${margins.top + margins.bottom}mm)`} !important;
+            max-height: ${pageHeightInsideMargins}mm !important;
+            min-height: ${pageHeightInsideMargins}mm !important;
             display: flex !important;
             flex-direction: column !important;
             justify-content: space-between !important;
@@ -986,7 +1003,7 @@ function PrintPrescriptionContent() {
             margin: 0 auto 40px auto;
             background: #ffffff;
             box-shadow: 0 4px 25px rgba(0, 0, 0, 0.15);
-            padding: ${includeHeaderFooter ? `5mm ${margins.right || 5}mm 8mm ${margins.left || 20}mm` : `${margins.top}mm ${margins.right || 5}mm ${margins.bottom}mm ${margins.left || 20}mm`};
+            padding: ${pageTopMargin}mm ${margins.right}mm ${margins.bottom}mm ${margins.left}mm;
             box-sizing: border-box;
             display: flex;
             flex-direction: column;
@@ -996,7 +1013,7 @@ function PrintPrescriptionContent() {
 
           .sheet-content {
             height: 100%;
-            min-height: calc(297mm - ${includeHeaderFooter ? '10mm' : `${margins.top + margins.bottom}mm`});
+            min-height: ${pageHeightInsideMargins}mm;
             display: flex;
             flex-direction: column;
             justify-content: space-between;
@@ -1080,6 +1097,7 @@ function PrintPrescriptionContent() {
           display: flex;
           justify-content: space-between;
           align-items: flex-start;
+          ${includeHeaderFooter ? `min-height: ${Math.max(0, margins.top - pageTopMargin)}mm;` : ''}
           padding-bottom: 4px;
           border-bottom: 1.5px solid #d1d5db;
         }
@@ -1756,6 +1774,9 @@ function PrintPrescriptionContent() {
       </div>
 
       {/* Buttons & Checkbox Controls (Screen only) */}
+      <p className="no-print" style={{ textAlign: 'center', marginTop: '20px', color: '#475569', fontSize: '13px', fontWeight: 600 }}>
+        A4 portrait • Svaasth layout: left 115, right 60, header 176, footer 20 on a 1300-unit page.
+      </p>
       <div className="no-print" style={{ textAlign: 'center', padding: '24px 0', marginTop: '40px', marginBottom: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', flexWrap: 'wrap', position: 'relative', zIndex: 10 }}>
         {/* Header & Footer Toggle Checkbox */}
         <label
@@ -1815,8 +1836,7 @@ function PrintPrescriptionContent() {
           <span>{includeSignature ? '✓ Include Doctor Signature Image' : 'Name Only (No Signature Image)'}</span>
         </label>
 
-        {/* Letterhead Paper Margins (mm) Controls */}
-        {!includeHeaderFooter && (
+        {/* A4-scaled Svaasth page measurements (mm) */}
           <div
             style={{
               display: 'inline-flex',
@@ -1832,24 +1852,26 @@ function PrintPrescriptionContent() {
               color: '#334155',
             }}
           >
-            <span style={{ fontWeight: '800', color: '#b45309' }}>📐 Margins (mm):</span>
+            <span style={{ fontWeight: '800', color: '#b45309' }}>📐 A4 layout (mm):</span>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Top:
+              Header:
               <input
                 type="number"
                 min="0"
                 max="120"
+                step="0.1"
                 value={margins.top}
                 onChange={(e) => updateMargin('top', Number(e.target.value) || 0)}
                 style={{ width: '48px', padding: '3px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', textAlign: 'center', fontWeight: 'bold' }}
               />
             </label>
             <label style={{ display: 'inline-flex', alignItems: 'center', gap: '4px' }}>
-              Bottom:
+              Footer:
               <input
                 type="number"
                 min="0"
                 max="120"
+                step="0.1"
                 value={margins.bottom}
                 onChange={(e) => updateMargin('bottom', Number(e.target.value) || 0)}
                 style={{ width: '48px', padding: '3px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', textAlign: 'center', fontWeight: 'bold' }}
@@ -1861,6 +1883,7 @@ function PrintPrescriptionContent() {
                 type="number"
                 min="0"
                 max="80"
+                step="0.1"
                 value={margins.left}
                 onChange={(e) => updateMargin('left', Number(e.target.value) || 0)}
                 style={{ width: '44px', padding: '3px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', textAlign: 'center', fontWeight: 'bold' }}
@@ -1872,13 +1895,19 @@ function PrintPrescriptionContent() {
                 type="number"
                 min="0"
                 max="80"
+                step="0.1"
                 value={margins.right}
                 onChange={(e) => updateMargin('right', Number(e.target.value) || 0)}
                 style={{ width: '44px', padding: '3px 4px', border: '1px solid #cbd5e1', borderRadius: '4px', textAlign: 'center', fontWeight: 'bold' }}
               />
             </label>
+            <button type="button" onClick={() => {
+              setMargins(defaultPrintMargins);
+              localStorage.setItem(printMarginsStorageKey, JSON.stringify(defaultPrintMargins));
+            }} style={{ padding: '4px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>
+              Use Svaasth measurements
+            </button>
           </div>
-        )}
 
         <button
           onClick={() => window.print()}

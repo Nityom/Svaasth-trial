@@ -94,10 +94,14 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
         const parsed = JSON.parse(savedProcs);
         if (Array.isArray(parsed) && parsed.length > 0) {
           const existingNames = new Set(parsed.map((p: any) => (p.name || "").trim().toLowerCase()));
+          const categorized = parsed.map((p: any) => ({
+            ...p,
+            category: p.category || DEFAULT_OPD_PROCEDURES.find((seed) => seed.name.toLowerCase() === String(p.name || "").trim().toLowerCase())?.category || "Procedure",
+          }));
           const filteredDefaults = DEFAULT_OPD_PROCEDURES.filter(
             (p) => !existingNames.has(p.name.trim().toLowerCase())
           );
-          setProcedureCatalog([...parsed, ...filteredDefaults]);
+          setProcedureCatalog([...categorized, ...filteredDefaults]);
         }
       }
     } catch (_) {}
@@ -192,7 +196,14 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
           sex: qSex || "Male",
           visitNumber: resolvedVisit,
         });
+      } else {
+        try {
+          const savedPatient = localStorage.getItem("bhalme_billing_opd_patient_draft");
+          if (savedPatient) setOpdPatient((previous) => ({ ...previous, ...JSON.parse(savedPatient) }));
+        } catch (_) {}
       }
+      const savedPaymentMode = localStorage.getItem("bhalme_billing_opd_payment_mode_draft");
+      if (savedPaymentMode === "Cash" || savedPaymentMode === "UPI" || savedPaymentMode === "Card") setOpdPaymentMode(savedPaymentMode);
 
       const isFollowUp = resolvedVisit.toLowerCase().includes("follow");
       const qConsultFee = params.get("consultationFee");
@@ -348,8 +359,6 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
   const [opdCharges, setOpdCharges] = useState<ChargeItem[]>([]);
 
   const [opdDiscount, setOpdDiscount] = useState<number>(0);
-  const [opdPaidAmount, setOpdPaidAmount] = useState<number>(0);
-  const [hasManuallyEditedPaid, setHasManuallyEditedPaid] = useState<boolean>(false);
   const [opdPaymentMode, setOpdPaymentMode] = useState<"Cash" | "UPI" | "Card">("Cash");
   const [opdSubmitting, setOpdSubmitting] = useState<boolean>(false);
   const [opdSuccessBill, setOpdSuccessBill] = useState<any>(null);
@@ -398,16 +407,10 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
         const rawSubtotal = charges.reduce((sum, item) => sum + item.total, 0);
         const billDiscount = Number(bill.discount_amount) || 0;
         const cappedDiscount = Math.min(billDiscount, rawSubtotal);
-        const expectedNet = Math.max(0, rawSubtotal - cappedDiscount);
-        const origPaid = Number(bill.paid_amount) || 0;
-        const adjustedPaid = Math.min(origPaid, expectedNet);
 
         setOpdCharges(charges);
         setOpdDiscount(cappedDiscount);
-        setOpdPaidAmount(adjustedPaid);
-        if (adjustedPaid > 0) {
-          setHasManuallyEditedPaid(true);
-        }
+        // Existing receipts are handled when settling the bill on save.
       } catch (error) {
         console.warn("Could not load charges from the linked prescription bill:", error);
       }
@@ -427,22 +430,6 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
     return Math.max(0, opdSubtotal - opdDiscount);
   }, [opdSubtotal, opdDiscount]);
 
-  // Keep opdPaidAmount updated to match opdNetTotal unless manually overridden
-  useEffect(() => {
-    if (!hasManuallyEditedPaid) {
-      setOpdPaidAmount(opdNetTotal);
-    }
-  }, [opdNetTotal, hasManuallyEditedPaid]);
-
-  const opdBalanceDue = useMemo(() => {
-    return Math.max(0, opdNetTotal - opdPaidAmount);
-  }, [opdNetTotal, opdPaidAmount]);
-
-  const opdPaymentStatus = useMemo<"PAID" | "PARTIAL" | "PENDING">(() => {
-    if (opdPaidAmount <= 0) return "PENDING";
-    if (opdPaidAmount >= opdNetTotal) return "PAID";
-    return "PARTIAL";
-  }, [opdPaidAmount, opdNetTotal]);
 
   // Real-time auto-save OPD charges & discount to localStorage whenever modified
   useEffect(() => {
@@ -450,6 +437,8 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
     try {
       localStorage.setItem("bhalme_billing_opd_charges_draft", JSON.stringify(opdCharges));
       localStorage.setItem("bhalme_billing_opd_discount_draft", String(opdDiscount));
+      localStorage.setItem("bhalme_billing_opd_patient_draft", JSON.stringify(opdPatient));
+      localStorage.setItem("bhalme_billing_opd_payment_mode_draft", opdPaymentMode);
       if (opdPatient.uhid) {
         localStorage.setItem(`bhalme_billing_charges_${opdPatient.uhid}`, JSON.stringify(opdCharges));
         localStorage.setItem(`bhalme_billing_discount_${opdPatient.uhid}`, String(opdDiscount));
@@ -458,7 +447,7 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
       const timer = setTimeout(() => setAutoSaved(false), 2000);
       return () => clearTimeout(timer);
     } catch (_) {}
-  }, [opdCharges, opdDiscount, opdPatient.uhid, isInitialized]);
+  }, [opdCharges, opdDiscount, opdPatient, opdPaymentMode, isInitialized]);
 
   // Quick lookup patient for OPD
   const handleOpdPhoneLookup = async (phoneStr: string) => {
@@ -550,7 +539,7 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
     const matched = procedureCatalog.find(
       (p) => p.name.trim().toLowerCase() === newName.trim().toLowerCase()
     );
-    if (matched && matched.price > 0) {
+    if (matched) {
       updated[idx].unitPrice = matched.price;
       if (matched.category) {
         updated[idx].category = matched.category as any;
@@ -614,6 +603,14 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
       alert("Please add at least one charge item.");
       return;
     }
+    if (opdCharges.some((item) => !item.name.trim())) {
+      alert("Please enter a name for every charge item.");
+      return;
+    }
+    if (opdCharges.some((item) => /\bminor\s*o\.?\s*t\.?/i.test(item.name) && item.unitPrice <= 0)) {
+      alert("Please enter the Minor OT charge amount.");
+      return;
+    }
 
     if (!linkedOpdVisitId && !linkedPrescriptionId) {
       alert("Open billing from a registered OPD visit or prescription before taking payment.");
@@ -671,7 +668,7 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
       if (targetExistingBill && targetExistingBill.id) {
         // Update the existing bill so Prescription History & Billing are in 100% sync
         const newPaid = Number(targetExistingBill.paid_amount || 0);
-        if (newPaid > opdNetTotal || opdPaidAmount > opdNetTotal - newPaid) throw new Error("Payment exceeds the remaining bill balance.");
+        if (newPaid > opdNetTotal) throw new Error("Existing payments exceed the revised bill total.");
         const newBalance = Math.max(0, opdNetTotal - newPaid);
         const newStatus = newPaid >= opdNetTotal ? "PAID" : newPaid > 0 ? "PARTIAL" : "PENDING";
 
@@ -693,7 +690,7 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
           total_amount: opdNetTotal,
           paid_amount: 0,
           balance_amount: opdNetTotal,
-          payment_status: "PENDING",
+          payment_status: opdNetTotal === 0 ? "PAID" : "PENDING",
           payment_method: opdPaymentMode,
           discount_amount: opdDiscount,
           notes: `OPD Bill • ${opdPatient.visitNumber} • Doctor: ${activeDoctor}${linkedPrescriptionId ? ` • Linked Rx: ${linkedPrescriptionId}` : ""}`,
@@ -704,13 +701,14 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
 
       const activeBillId = savedBillResult?.id || savedBillResult?._id || targetExistingBill?.id;
       const billNumber = savedBillResult?.bill_number || targetExistingBill?.bill_number || `GNH-OPD-${Date.now().toString().slice(-4)}`;
+      const amountToCollect = Math.max(0, opdNetTotal - Number(targetExistingBill?.paid_amount || 0));
 
       // Record payment transaction for installment history if amount was paid
-      if (opdPaidAmount > 0 && activeBillId) {
+      if (amountToCollect > 0 && activeBillId) {
         await paymentTransactionService.create({
             bill_id: String(activeBillId),
             patient_id: opdPatient.patientId || "WALKIN",
-            amount: opdPaidAmount,
+            amount: amountToCollect,
             payment_method: opdPaymentMode,
             payment_date: new Date().toISOString().split("T")[0],
             notes: `OPD payment collected (${opdPaymentMode}) • ${opdPatient.visitNumber}`,
@@ -723,9 +721,9 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
         uhid: patientRef,
         patientName: opdPatient.name,
         total: opdNetTotal,
-        paid: Number(targetExistingBill?.paid_amount || 0) + opdPaidAmount,
-        balance: Math.max(0, opdNetTotal - Number(targetExistingBill?.paid_amount || 0) - opdPaidAmount),
-        status: Number(targetExistingBill?.paid_amount || 0) + opdPaidAmount >= opdNetTotal ? "PAID" : Number(targetExistingBill?.paid_amount || 0) + opdPaidAmount > 0 ? "PARTIAL" : "PENDING",
+        paid: opdNetTotal,
+        balance: 0,
+        status: "PAID",
       });
 
       // Directly open print window so user does not need to scroll upwards
@@ -749,6 +747,8 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
           }
           localStorage.removeItem("bhalme_billing_opd_charges_draft");
           localStorage.removeItem("bhalme_billing_opd_discount_draft");
+          localStorage.removeItem("bhalme_billing_opd_patient_draft");
+          localStorage.removeItem("bhalme_billing_opd_payment_mode_draft");
         } catch (_) {}
       }
 
@@ -915,7 +915,7 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
                     OPD Bill Generated: {opdSuccessBill.billNumber}
                   </h3>
                   <p className="text-xs text-emerald-700">
-                    Patient: {opdSuccessBill.patientName} ({opdSuccessBill.uhid}) • Paid: ₹{opdSuccessBill.paid} • Due: ₹{opdSuccessBill.balance}
+                    Patient: {opdSuccessBill.patientName} ({opdSuccessBill.uhid}) • Paid: ₹{opdSuccessBill.paid}
                   </p>
                 </div>
               </div>
@@ -1181,6 +1181,10 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
                               <option value="Consultation">Consultation</option>
                               <option value="Registration">Registration</option>
                               <option value="Investigation">Investigation</option>
+                              <option value="OT">OT</option>
+                              <option value="Surgeon">Surgeon</option>
+                              <option value="Bed">Bed</option>
+                              <option value="Medicine">Medicine</option>
                               <option value="Nursing">Nursing</option>
                               <option value="Other">Other</option>
                             </select>
@@ -1239,13 +1243,16 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
                 </datalist>
 
                 {/* Add Custom Charge Button */}
-                <div className="pt-2">
+                <div className="pt-2 flex flex-wrap items-center gap-2">
                   <button
                     type="button"
                     onClick={handleAddCustomCharge}
                     className="text-sm font-bold text-emerald-600 hover:text-emerald-800 flex items-center gap-1.5 py-2 px-3 rounded-lg hover:bg-emerald-50 cursor-pointer transition"
                   >
-                    <Plus className="w-4 h-4" /> Add Custom Charge Item
+                    <Plus className="w-4 h-4" /> Add Procedure Charge
+                  </button>
+                  <button type="button" onClick={() => addOpdPresetCharge({ name: "Minor OT Charges", category: "OT", price: 0 })} className="text-sm font-bold text-emerald-700 hover:text-emerald-900 px-3 py-2 rounded-lg hover:bg-emerald-50">
+                    <Plus className="w-4 h-4 inline" /> Add Minor OT Charge
                   </button>
                 </div>
               </div>
@@ -1261,17 +1268,7 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
                     </span>
                     Step 3: Collect Payment
                   </h2>
-                  <span
-                    className={`text-xs font-semibold px-2.5 py-0.5 rounded-full border ${
-                      opdPaymentStatus === "PAID"
-                        ? "bg-emerald-50 text-emerald-800 border-emerald-200"
-                        : opdPaymentStatus === "PARTIAL"
-                        ? "bg-amber-50 text-amber-800 border-amber-200"
-                        : "bg-red-50 text-red-800 border-red-200"
-                    }`}
-                  >
-                    {opdPaymentStatus === "PAID" ? "Full Paid" : opdPaymentStatus === "PARTIAL" ? "Partially Paid" : "Pending"}
-                  </span>
+                  <span className="text-xs font-semibold px-2.5 py-0.5 rounded-full border bg-emerald-50 text-emerald-800 border-emerald-200">Full Payment</span>
                 </div>
 
                 {/* Numerical Breakdown */}
@@ -1300,57 +1297,9 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
                     <span className="font-mono text-emerald-700 text-xl font-black">₹{opdNetTotal}</span>
                   </div>
 
-                  <div className="pt-2 border-t border-slate-100">
-                    <div className="flex items-center justify-between mb-1.5">
-                      <label className="block text-sm font-bold text-slate-800">
-                        Amount Paid Now (₹):
-                      </label>
-                      <div className="flex items-center gap-1.5">
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpdPaidAmount(opdNetTotal);
-                            setHasManuallyEditedPaid(false);
-                          }}
-                          className="text-[11px] font-bold text-emerald-700 bg-emerald-50 hover:bg-emerald-100 px-2 py-0.5 rounded border border-emerald-200 transition"
-                        >
-                          Full Paid
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => {
-                            setOpdPaidAmount(0);
-                            setHasManuallyEditedPaid(true);
-                          }}
-                          className="text-[11px] font-bold text-slate-600 bg-slate-100 hover:bg-slate-200 px-2 py-0.5 rounded transition"
-                        >
-                          Pending
-                        </button>
-                      </div>
-                    </div>
-                    <div className="relative">
-                      <span className="absolute left-3.5 top-3 text-base font-bold text-slate-400">₹</span>
-                      <input
-                        type="number"
-                        min="0"
-                        value={opdPaidAmount}
-                        onChange={(e) => {
-                          setHasManuallyEditedPaid(true);
-                          setOpdPaidAmount(Number(e.target.value) || 0);
-                        }}
-                        className="w-full pl-8 pr-4 py-3 border border-slate-300 rounded-xl text-lg font-black text-slate-900 font-mono focus:ring-2 focus:ring-emerald-500 outline-none"
-                      />
-                    </div>
-                  </div>
-
-                  <div className="flex justify-between items-center bg-slate-50 p-4 rounded-xl border border-slate-200">
-                    <div>
-                      <span className="text-xs font-semibold text-slate-600 block">Balance due:</span>
-                      <span className="text-xs text-slate-400">Amount remaining</span>
-                    </div>
-                    <strong className={`text-xl font-black font-mono ${opdBalanceDue > 0 ? "text-amber-700" : "text-emerald-700"}`}>
-                      ₹{opdBalanceDue}
-                    </strong>
+                  <div className="flex justify-between items-center bg-emerald-50 p-4 rounded-xl border border-emerald-200">
+                    <span className="text-sm font-semibold text-emerald-800">Full OPD bill</span>
+                    <strong className="text-xl font-black font-mono text-emerald-800">₹{opdNetTotal}</strong>
                   </div>
 
                   <div>

@@ -20,7 +20,9 @@ export const create = mutation({
         let payment_status: "PENDING" | "PARTIAL" | "PAID" = "PENDING";
         const balance_amount = args.total_amount - args.paid_amount;
 
-        if (args.paid_amount === 0) {
+        if (args.total_amount === 0) {
+            payment_status = "PAID";
+        } else if (args.paid_amount === 0) {
             payment_status = "PENDING";
         } else if (args.paid_amount < args.total_amount) {
             payment_status = "PARTIAL";

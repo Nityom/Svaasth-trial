@@ -291,6 +291,23 @@ function isXrayItem(name: string): boolean {
   return n.includes("iopar") || n.includes("opg") || n.includes("x-ray") || n.includes("xray") || n.includes("radiograph") || n.includes("rvg") || n.includes("cbct") || n.includes("lateral ceph");
 }
 
+function isMinorOtItem(name: string): boolean {
+  return /\bminor\s*(?:o\.?\s*t\.?|operation\s*theat(?:re|er))/i.test(name);
+}
+
+function minorOtAmountFromBill(items: unknown): number {
+  let parsed = items;
+  if (typeof parsed === "string") {
+    try { parsed = JSON.parse(parsed); } catch { return 0; }
+  }
+  if (!Array.isArray(parsed)) return 0;
+  return parsed.reduce((sum, item) => {
+    if (!isMinorOtItem(String(item?.description ?? item?.name ?? ""))) return sum;
+    const amount = Number(item?.total ?? (Number(item?.quantity || 1) * Number(item?.unit_price ?? item?.unitPrice ?? item?.price ?? 0)));
+    return sum + (Number.isFinite(amount) ? amount : 0);
+  }, 0);
+}
+
 function isConsultationItem(name: string): boolean {
   const n = name.toLowerCase();
   return n.includes("consultation") || n.includes("consult") || n.includes("checkup") || n.includes("check up") || n.includes("examination") || n.includes("opd");
@@ -359,6 +376,7 @@ export const getDoctorMonthlyRevenue = query({
     let medicineCost = 0;
     let crownCapCost = 0;
     let xrayCost = 0;
+    let minorOtCost = 0;
     let consultationCost = 0;
     let bracesCost = 0;
     let prosthoImplantCost = 0;
@@ -373,6 +391,7 @@ export const getDoctorMonthlyRevenue = query({
       let rxMedCost = 0;
       let rxCrownCapCost = 0;
       let rxXrayCost = 0;
+      let rxMinorOtCost = 0;
       let rxConsultationCost = 0;
       let rxBracesCost = 0;
       let rxProsthoImplantCost = 0;
@@ -399,6 +418,8 @@ export const getDoctorMonthlyRevenue = query({
               rxProsthoImplantCost += amount;
             } else if (isXrayItem(desc)) {
               rxXrayCost += amount;
+            } else if (isMinorOtItem(desc)) {
+              rxMinorOtCost += amount;
             } else if (isConsultationItem(desc)) {
               rxConsultationCost += amount;
             } else if (isBracesItem(desc)) {
@@ -438,11 +459,15 @@ export const getDoctorMonthlyRevenue = query({
       }
 
       // If bill has total amount greater than computed rxRevenue, reconcile with bill
+      const billedMinorOt = minorOtAmountFromBill(bill?.items);
+      const extraMinorOt = Math.max(0, billedMinorOt - rxMinorOtCost);
+      rxRevenue += extraMinorOt;
+      rxMinorOtCost += extraMinorOt;
       if (bill && bill.total_amount > rxRevenue && rxRevenue === 0) {
         rxRevenue = bill.total_amount;
       }
 
-      const rxTotalExcluded = rxMedCost + rxCrownCapCost + rxXrayCost + rxConsultationCost + rxBracesCost + rxProsthoImplantCost;
+      const rxTotalExcluded = rxMedCost + rxCrownCapCost + rxXrayCost + rxMinorOtCost + rxConsultationCost + rxBracesCost + rxProsthoImplantCost;
       const rxEligibleRevenue = Math.max(0, rxRevenue - rxTotalExcluded);
       const rxPayable = Math.round(rxEligibleRevenue * (commissionPercent / 100));
 
@@ -450,6 +475,7 @@ export const getDoctorMonthlyRevenue = query({
       medicineCost += rxMedCost;
       crownCapCost += rxCrownCapCost;
       xrayCost += rxXrayCost;
+      minorOtCost += rxMinorOtCost;
       consultationCost += rxConsultationCost;
       bracesCost += rxBracesCost;
       prosthoImplantCost += rxProsthoImplantCost;
@@ -464,6 +490,7 @@ export const getDoctorMonthlyRevenue = query({
         medicine_cost: rxMedCost,
         crown_cap_cost: rxCrownCapCost,
         xray_cost: rxXrayCost,
+        minor_ot_cost: rxMinorOtCost,
         consultation_cost: rxConsultationCost,
         braces_cost: rxBracesCost,
         prostho_implant_cost: rxProsthoImplantCost,
@@ -473,7 +500,7 @@ export const getDoctorMonthlyRevenue = query({
       });
     }
 
-    const totalExcluded = medicineCost + crownCapCost + xrayCost + consultationCost + bracesCost + prosthoImplantCost;
+    const totalExcluded = medicineCost + crownCapCost + xrayCost + minorOtCost + consultationCost + bracesCost + prosthoImplantCost;
     const eligibleRevenue = Math.max(0, totalRevenue - totalExcluded);
     const amountPayable = isAssistant ? Math.round(eligibleRevenue * (commissionPercent / 100)) : 0;
 
@@ -498,6 +525,7 @@ export const getDoctorMonthlyRevenue = query({
       medicineCost,
       crownCapCost,
       xrayCost,
+      minorOtCost,
       consultationCost,
       bracesCost,
       prosthoImplantCost,
@@ -523,6 +551,7 @@ export const getAssistantDoctorsMonthlySummary = query({
 
     const allPrescriptions = await ctx.db.query("prescriptions").collect();
     const allMedicineSales = await ctx.db.query("medicine_sales").collect();
+    const allBills = await ctx.db.query("bills").collect();
 
     const summaryList = [];
 
@@ -540,6 +569,7 @@ export const getAssistantDoctorsMonthlySummary = query({
       let medicineCost = 0;
       let crownCapCost = 0;
       let xrayCost = 0;
+      let minorOtCost = 0;
       let consultationCost = 0;
       let bracesCost = 0;
       let prosthoImplantCost = 0;
@@ -547,6 +577,7 @@ export const getAssistantDoctorsMonthlySummary = query({
       for (const rx of docPrescriptions) {
         let rxRevenue = 0;
         let rxMedCost = 0;
+        let rxMinorOtCost = 0;
 
         if (rx.treatment_done) {
           let treatments: any[] = [];
@@ -565,6 +596,7 @@ export const getAssistantDoctorsMonthlySummary = query({
               if (isCrownOrCapItem(desc)) crownCapCost += amount;
               else if (isProsthoOrImplantItem(desc)) prosthoImplantCost += amount;
               else if (isXrayItem(desc)) xrayCost += amount;
+              else if (isMinorOtItem(desc)) rxMinorOtCost += amount;
               else if (isConsultationItem(desc)) consultationCost += amount;
               else if (isBracesItem(desc)) bracesCost += amount;
               else if (isMedicineItem(desc)) rxMedCost += amount;
@@ -579,11 +611,18 @@ export const getAssistantDoctorsMonthlySummary = query({
           rxMedCost += saleAmt;
         }
 
+        const bill = allBills.find((b) => b.prescription_id === rx._id);
+        const billedMinorOt = minorOtAmountFromBill(bill?.items);
+        const extraMinorOt = Math.max(0, billedMinorOt - rxMinorOtCost);
+        rxRevenue += extraMinorOt;
+        rxMinorOtCost += extraMinorOt;
+
         totalRevenue += rxRevenue;
         medicineCost += rxMedCost;
+        minorOtCost += rxMinorOtCost;
       }
 
-      const totalExcluded = medicineCost + crownCapCost + xrayCost + consultationCost + bracesCost + prosthoImplantCost;
+      const totalExcluded = medicineCost + crownCapCost + xrayCost + minorOtCost + consultationCost + bracesCost + prosthoImplantCost;
       const eligibleRevenue = Math.max(0, totalRevenue - totalExcluded);
       const amountPayable = Math.round(eligibleRevenue * (commissionPercent / 100));
 
@@ -602,6 +641,7 @@ export const getAssistantDoctorsMonthlySummary = query({
         medicineCost,
         crownCapCost,
         xrayCost,
+        minorOtCost,
         consultationCost,
         bracesCost,
         prosthoImplantCost,
@@ -630,6 +670,7 @@ export const recordDoctorPayout = mutation({
     medicine_cost: v.number(),
     crown_cap_cost: v.number(),
     xray_cost: v.number(),
+    minor_ot_cost: v.optional(v.number()),
     consultation_cost: v.number(),
     braces_cost: v.number(),
     prostho_implant_cost: v.optional(v.number()),

@@ -941,12 +941,31 @@ export function usePrescriptionForm() {
       quickNotes,
       procedureAdvice,
       testsRequested,
+      treatmentItems,
+      dietExercise,
+      investigationText,
+      pastMedication,
+      systemicExam,
+      generalExam,
+      followupDate: formData.followupDate,
+      followupCount,
+      referralDocName,
+      referralSpeciality,
+      referralPhone,
+      referralEmail,
       bpSystolic,
       bpDiastolic,
       pulseVal,
+      heightVal,
       weightVal,
+      bmiVal,
       spo2Val,
       tempVal,
+      waistHipVal,
+      lmpDate,
+      eddDate,
+      gestationalWeeks,
+      gestationalDays,
     });
 
     if (!hasContent) return;
@@ -2279,7 +2298,7 @@ export function usePrescriptionForm() {
 
     const hasSig = includeSignature && (finalEnabledSections ? finalEnabledSections.signature !== false : true);
     const hasHeaderFooter = finalEnabledSections ? finalEnabledSections.header_footer !== false : true;
-    const printUrl = `/print-prescription?id=${encodeURIComponent(currentId || 'draft')}&autoPrint=true&withSignature=${hasSig ? 'true' : 'false'}&headerFooter=${hasHeaderFooter ? 'true' : 'false'}`;
+    const printUrl = `/print-prescription?id=${encodeURIComponent(currentId || 'draft')}&withSignature=${hasSig ? 'true' : 'false'}&headerFooter=${hasHeaderFooter ? 'true' : 'false'}`;
     if (printWindow) {
       printWindow.location.href = printUrl;
     } else {

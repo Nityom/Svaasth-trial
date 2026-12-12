@@ -28,6 +28,7 @@ export interface PrescriptionRevenueBreakdown {
   medicine_cost: number;
   crown_cap_cost: number;
   xray_cost: number;
+  minor_ot_cost?: number;
   consultation_cost: number;
   braces_cost: number;
   prostho_implant_cost?: number;
@@ -48,6 +49,7 @@ export interface DoctorMonthlyRevenue {
   medicineCost: number;
   crownCapCost: number;
   xrayCost: number;
+  minorOtCost?: number;
   consultationCost: number;
   bracesCost: number;
   prosthoImplantCost?: number;
@@ -68,6 +70,7 @@ export interface AssistantDoctorSummary {
   medicineCost: number;
   crownCapCost: number;
   xrayCost: number;
+  minorOtCost?: number;
   consultationCost: number;
   bracesCost: number;
   prosthoImplantCost?: number;
@@ -88,6 +91,7 @@ export interface DoctorPayout {
   medicine_cost: number;
   crown_cap_cost: number;
   xray_cost: number;
+  minor_ot_cost?: number;
   consultation_cost: number;
   braces_cost: number;
   prostho_implant_cost?: number;

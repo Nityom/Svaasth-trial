@@ -60,7 +60,7 @@ export function useRegisterPrint() {
 export function useBillingRegisterPrint() {
   const { print, printLayout } = useRegisterPrint();
   return {
-    printRegister: (entries: BillingRegisterEntry[]) => print(<BillingRegisterPrint entries={entries} />),
+    printRegister: (entries: BillingRegisterEntry[], title?: string) => print(<BillingRegisterPrint entries={entries} title={title} />),
     printLayout,
   };
 }
@@ -106,8 +106,10 @@ function RegisterPrintPage({ children }: { children: ReactNode }) {
   );
 }
 
-function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) {
+function BillingRegisterPrint({ entries, title }: { entries: BillingRegisterEntry[]; title?: string }) {
   return (
+    <>
+      {title && <h1 style={{ fontSize: "13pt", margin: "8mm 0 0" }}>{title}</h1>}
       <table aria-label="Billing register">
         <colgroup>
           {columns.map(({ label, width }) => <col key={label} style={{ width: `${width}%` }} />)}
@@ -154,5 +156,6 @@ function BillingRegisterPrint({ entries }: { entries: BillingRegisterEntry[] }) 
           <tr><td colSpan={columns.length} /></tr>
         </tfoot>
       </table>
+    </>
   );
 }

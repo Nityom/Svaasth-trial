@@ -92,7 +92,11 @@ export function hasMeaningfulDraftContent(draft: Partial<PrescriptionDraftData>)
   if (draft.quickNotes && draft.quickNotes.trim().length > 0) return true;
   if (draft.procedureAdvice && draft.procedureAdvice.trim().length > 0) return true;
   if (Array.isArray(draft.testsRequested) && draft.testsRequested.length > 0) return true;
-  if (draft.bpSystolic || draft.bpDiastolic || draft.pulseVal || draft.weightVal || draft.spo2Val || draft.tempVal) return true;
+  if (Array.isArray(draft.treatmentItems) && draft.treatmentItems.length > 0) return true;
+  if (draft.dietExercise || draft.investigationText || draft.pastMedication || draft.systemicExam || draft.generalExam) return true;
+  if (draft.followupDate || draft.followupCount || draft.referralDocName || draft.referralSpeciality || draft.referralPhone || draft.referralEmail) return true;
+  if (draft.bpSystolic || draft.bpDiastolic || draft.pulseVal || draft.heightVal || draft.weightVal || draft.bmiVal || draft.spo2Val || draft.tempVal || draft.waistHipVal) return true;
+  if (draft.lmpDate || draft.eddDate || draft.gestationalWeeks || draft.gestationalDays) return true;
   return false;
 }
 

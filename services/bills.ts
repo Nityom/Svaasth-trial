@@ -222,6 +222,11 @@ export const isPrescriptionMedicineItem = (item: any): boolean => {
   const category = String(item.category || '').toLowerCase().trim();
   const desc = String(item.description || item.name || '').toLowerCase().trim();
 
+  // These catalog entries are service charges, even when their labels mention a medicine.
+  if (/^(delivery medicine charges|medicine \(from gandhi \/ mahesh medical\)|antibiotic \[van\+g\/m\] bead \[manual\])/.test(desc)) {
+    return false;
+  }
+
   // If explicit type/category says medicine, exclude it
   if (itemType === 'medicine' || category === 'medicine') {
     return true;

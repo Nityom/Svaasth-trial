@@ -513,6 +513,7 @@ export default defineSchema({
     consultation_cost: v.number(),
     braces_cost: v.number(),
     prostho_implant_cost: v.optional(v.number()),
+    minor_ot_cost: v.optional(v.number()),
     total_excluded: v.number(),
     eligible_revenue: v.number(),
     commission_percentage: v.number(),

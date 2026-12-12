@@ -57,6 +57,21 @@ export function billingRegisterEntry(bill: ReportBill, date: string) {
 
 export type BillingRegisterEntry = ReturnType<typeof billingRegisterEntry>;
 
+export function minorOtRegisterEntry(bill: ReportBill, date: string): BillingRegisterEntry | null {
+  const entry = billingRegisterEntry(bill, date);
+  const rawItems = getBillItems(bill.items).filter((item) => /\bminor\s*(?:o\.?\s*t\.?|operation\s*theat(?:re|er))/i.test(String(item.description ?? item.name ?? "")));
+  const items = rawItems.map((item) => {
+    const quantity = Number(item.quantity) || 1;
+    const unitPrice = itemPrice(item);
+    const total = Number(item.total ?? (typeof unitPrice === "number" ? unitPrice * quantity : 0));
+    return { name: `${String(item.description ?? item.name ?? "")}${quantity > 1 ? ` × ${quantity}` : ""}`, price: Number.isFinite(total) ? total : 0 };
+  });
+  if (!items.length) return null;
+  const billed = items.reduce((sum, item) => sum + (typeof item.price === "number" ? item.price : 0), 0);
+  const paidRatio = bill.total_amount > 0 ? Math.min(1, Math.max(0, bill.paid_amount / bill.total_amount)) : 1;
+  return { ...entry, billed, paid: Math.round(billed * paidRatio * 100) / 100, discount: 0, items };
+}
+
 export function dailyBillingRows(bills: ReportBill[], date: string) {
   return bills.map((bill) => {
     const entry = billingRegisterEntry(bill, date);

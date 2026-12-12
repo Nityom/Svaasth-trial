@@ -11,6 +11,7 @@ import { OPDQueueItem } from '@/services/opdQueue';
 import { hospitalConfig } from '@/config/hospital';
 import { formatDate } from '@/lib/utils';
 import { isShillpaDoctor } from '@/lib/doctorColors';
+import { capitalizePatientName } from '@/lib/patientName';
 
 // Helpers
 const getTodayString = () => {
@@ -424,6 +425,7 @@ export default function AppointmentsPage() {
   const handleSave = async (e: React.FormEvent) => {
     e.preventDefault();
     try {
+      const patientName = capitalizePatientName(formData.name);
       let finalTime = normalizeAppointmentTime(formData.time);
 
       // If time slot is taken, automatically exceed to the next available slot
@@ -441,7 +443,7 @@ export default function AppointmentsPage() {
       }
 
       const appointmentPayload = {
-        name: formData.name,
+        name: patientName,
         phone: formData.phone,
         age: formData.age.trim() ? (isNaN(Number(formData.age)) ? formData.age.trim() : Number(formData.age.trim())) : undefined,
         address: formData.address.trim() || undefined,
@@ -463,7 +465,7 @@ export default function AppointmentsPage() {
           if (existingQueueItem) {
             const updatedItem: OPDQueueItem = {
               ...existingQueueItem,
-              name: formData.name.trim(),
+              name: patientName,
               phone: formData.phone.trim(),
               age: formData.age.trim() || existingQueueItem.age,
               address: formData.address.trim() || existingQueueItem.address,
@@ -493,7 +495,6 @@ export default function AppointmentsPage() {
           let patientId: string | undefined = undefined;
           let isExistingPatient = false;
           const cleanPhone = (formData.phone || '').replace(/\D/g, '').slice(0, 10);
-          const patientName = formData.name.trim();
           if (cleanPhone) {
             try {
               const pt = await getPatientByPhoneNumber(cleanPhone, patientName);
@@ -549,7 +550,7 @@ export default function AppointmentsPage() {
             uhid,
             patientId,
             appointmentId: String(newApptId),
-            name: formData.name.trim(),
+            name: patientName,
             age: formData.age.trim() || '—',
             ageUnit: 'years',
             sex: sex as any,
@@ -825,7 +826,7 @@ export default function AppointmentsPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-gray-900 text-sm truncate">
-                          {appt.name}
+                          {capitalizePatientName(appt.name || '')}
                           {appt.age ? <span className="text-xs text-gray-500 font-normal ml-1">({appt.age} Y)</span> : ''}
                         </p>
                         <div className="flex items-center gap-2 mt-0.5">
@@ -904,7 +905,7 @@ export default function AppointmentsPage() {
                       </div>
                       <div className="min-w-0 flex-1">
                         <p className="font-semibold text-gray-900 text-sm leading-tight truncate">
-                          {appt.name}
+                          {capitalizePatientName(appt.name || '')}
                           {appt.age ? <span className="text-xs text-gray-500 font-normal ml-1">({appt.age} Y)</span> : ''}
                         </p>
                         <a href={`tel:${appt.phone}`} className="text-xs text-gray-500 hover:text-emerald-600 transition flex items-center gap-1 mt-0.5">
@@ -989,7 +990,7 @@ export default function AppointmentsPage() {
                       placeholder="Patient full name"
                       value={formData.name}
                       onChange={e => {
-                        const val = e.target.value.replace(/(^|\s)\S/g, (c) => c.toUpperCase());
+                        const val = e.target.value.replace(/(^|[\s'-])\p{L}/gu, (part) => part.toLocaleUpperCase('en-IN'));
                         setFormData({ ...formData, name: val });
                         setPatientSearchQuery(val);
                         setShowPatientDropdown(true);
