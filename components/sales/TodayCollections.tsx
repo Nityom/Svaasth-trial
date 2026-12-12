@@ -91,7 +91,15 @@ export function TodayCollections() {
             </tr>
           ))}
         </tbody>
-        <tfoot><tr><td colSpan={5}>Total received</td><td className="register-amount">{currency.format(total / 100)}</td></tr></tfoot>
+        <tbody aria-label="Collection totals by payment method">
+          <tr><td colSpan={6} style={{ borderTop: "1px solid #111", paddingTop: "3mm", fontWeight: 700 }}>Payment method totals</td></tr>
+          {methods.map(method => (
+            <tr key={method}><td colSpan={5}>{method}</td><td className="register-amount">{currency.format((totalsByMethod.get(method) ?? 0) / 100)}</td></tr>
+          ))}
+          <tr><td colSpan={5}>Free / Exempt visits</td><td className="register-amount">{freeCount}</td></tr>
+          <tr style={{ borderTop: "1px solid #111", fontWeight: 700 }}><td colSpan={5}>Grand total received</td><td className="register-amount">{currency.format(total / 100)}</td></tr>
+        </tbody>
+        <tfoot aria-hidden="true"><tr><td colSpan={6} /></tr></tfoot>
       </table>,
     );
   }
