@@ -1,6 +1,7 @@
 'use client';
 
 import React, { useState, useEffect, useCallback, useRef } from 'react';
+import { createPortal } from 'react-dom';
 import {
   Plus,
   Trash2,
@@ -1560,8 +1561,8 @@ export default function HealthPlixMedicineTable({
       </div>
 
       {/* 1. Medical Template Picker Modal */}
-      {isMedicalModalOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-150">
+      {isMedicalModalOpen && typeof document !== 'undefined' && createPortal(
+        <div role="presentation" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-2xl max-h-[85vh] flex flex-col overflow-hidden">
             {/* Modal Header */}
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-slate-50/80">
@@ -1797,12 +1798,13 @@ export default function HealthPlixMedicineTable({
               </button>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
 
       {/* 2. Save Medical Template Modal */}
-      {isSaveMedicalModalOpen && (
-        <div className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-150">
+      {isSaveMedicalModalOpen && typeof document !== 'undefined' && createPortal(
+        <div role="presentation" className="fixed inset-0 z-[1000] flex items-center justify-center bg-black/50 p-4 animate-in fade-in duration-150">
           <div className="bg-white rounded-2xl shadow-2xl border border-slate-200 w-full max-w-lg flex flex-col overflow-hidden">
             <div className="px-5 py-4 border-b border-slate-200 flex items-center justify-between bg-purple-50/50">
               <div className="flex items-center gap-2">
@@ -1889,7 +1891,8 @@ export default function HealthPlixMedicineTable({
               </div>
             </div>
           </div>
-        </div>
+        </div>,
+        document.body
       )}
     </div>
   );

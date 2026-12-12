@@ -45,7 +45,12 @@ import {
   Check,
   Sparkles,
 } from "lucide-react";
-import { createPatient, getPatients, getPatientByPhoneNumber, getPatientById } from "@/services/patients";
+import {
+  createPatient,
+  getPatients,
+  getPatientByPhoneNumber,
+  getPatientById,
+} from "@/services/patients";
 import { Patient } from "@/types/patient";
 import { createBill, updateBill } from "@/services/bills";
 import { hospitalConfig, getDoctorProfile } from "@/config/hospital";
@@ -61,6 +66,7 @@ import {
   WardBedConfigItem,
   HospitalChargeItem,
   DEFAULT_WARD_BED_CONFIG,
+  getNextIpdNumber,
   BED_CONFIG_STORAGE_KEY,
   STORAGE_KEY,
   DOCTORS,
@@ -116,11 +122,11 @@ const appointmentTimestamp = (date: unknown, time: unknown): string | null => {
   if (meridiem === "AM" && hours === 12) hours = 0;
   if (meridiem === "PM" && hours !== 12) hours += 12;
   if (hours > 23 || minutes > 59) return null;
-  const parsed = new Date(`${dateKey}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`);
+  const parsed = new Date(
+    `${dateKey}T${String(hours).padStart(2, "0")}:${String(minutes).padStart(2, "0")}:00`,
+  );
   return Number.isNaN(parsed.getTime()) ? null : parsed.toISOString();
 };
-
-
 
 export default function IPDManagementPage() {
   const router = useRouter();
@@ -135,10 +141,14 @@ export default function IPDManagementPage() {
   const updateIpdStatusMutation = useMutation(api.ipd.updateStatus);
   const saveBedConfigMutation = useMutation(api.ipd.saveBedConfig);
   const syncLocalAdmissionsMutation = useMutation(api.ipd.syncLocalAdmissions);
-  const recordBillTransactionsMutation = useMutation(api.payment_transactions.recordBillTransactions);
+  const recordBillTransactionsMutation = useMutation(
+    api.payment_transactions.recordBillTransactions,
+  );
 
   // Tab State: 'dashboard' | 'admit' | 'history'
-  const [activeTab, setActiveTab] = useState<"dashboard" | "admit" | "history">("dashboard");
+  const [activeTab, setActiveTab] = useState<"dashboard" | "admit" | "history">(
+    "dashboard",
+  );
 
   // Admissions State
   const [admissions, setAdmissions] = useState<IPDAdmission[]>([]);
@@ -147,30 +157,57 @@ export default function IPDManagementPage() {
   const [selectedDoctorFilter, setSelectedDoctorFilter] = useState("All");
 
   // Selected patient for interactive modals
-  const [activeAdmission, setActiveAdmission] = useState<IPDAdmission | null>(null);
-  const [activeModal, setActiveModal] = useState<"none" | "profile" | "billing" | "discharge" | "editAdmission" | "printTicket" | "printReceipt" | "printDischarge" | "recordPayment">("none");
+  const [activeAdmission, setActiveAdmission] = useState<IPDAdmission | null>(
+    null,
+  );
+  const [activeModal, setActiveModal] = useState<
+    | "none"
+    | "profile"
+    | "billing"
+    | "discharge"
+    | "editAdmission"
+    | "printTicket"
+    | "printReceipt"
+    | "printDischarge"
+    | "recordPayment"
+  >("none");
   const [printReceiptData, setPrintReceiptData] = useState<any>(null);
-  const [recordPaymentAdmission, setRecordPaymentAdmission] = useState<IPDAdmission | null>(null);
-  const [paymentModalReturnTo, setPaymentModalReturnTo] = useState<"none" | "discharge" | "billing">("none");
+  const [recordPaymentAdmission, setRecordPaymentAdmission] =
+    useState<IPDAdmission | null>(null);
+  const [paymentModalReturnTo, setPaymentModalReturnTo] = useState<
+    "none" | "discharge" | "billing"
+  >("none");
   const [editingAdvanceId, setEditingAdvanceId] = useState<string | null>(null);
-  const [editingReceiptNumber, setEditingReceiptNumber] = useState<string | null>(null);
+  const [editingReceiptNumber, setEditingReceiptNumber] = useState<
+    string | null
+  >(null);
   const [quickPaymentForm, setQuickPaymentForm] = useState({
     amount: "",
     mode: "Cash" as "Cash" | "UPI" | "Card" | "Bank Transfer" | "Cheque",
-    notes: "Interim Stay Payment",
+    notes: "",
     receivedBy: "Reception Desk",
     date: new Date().toISOString().split("T")[0],
   });
-  const [dischargeIncludeSignature, setDischargeIncludeSignature] = useState<boolean>(false);
-  const [receiptPageSize, setReceiptPageSize] = useState<"A6" | "A7" | "A4">("A6");
+  const [dischargeIncludeSignature, setDischargeIncludeSignature] =
+    useState<boolean>(false);
+  const [receiptPageSize, setReceiptPageSize] = useState<"A6" | "A4">(
+    "A6",
+  );
 
   // Editable Clinical Items & Admission Profile State
   const [editingClinicalItem, setEditingClinicalItem] = useState<{
-    type: "vitals" | "doctorNotes" | "meds" | "investigations" | "procedures" | "nursing";
+    type:
+      | "vitals"
+      | "doctorNotes"
+      | "meds"
+      | "investigations"
+      | "procedures"
+      | "nursing";
     id: string;
     data: any;
   } | null>(null);
-  const [isEditingAdmissionInfo, setIsEditingAdmissionInfo] = useState<boolean>(false);
+  const [isEditingAdmissionInfo, setIsEditingAdmissionInfo] =
+    useState<boolean>(false);
   const [editAdmissionInfoForm, setEditAdmissionInfoForm] = useState({
     provisionalDiagnosis: "",
     reasonForAdmission: "",
@@ -195,7 +232,10 @@ export default function IPDManagementPage() {
     provisionalDiagnosis: "",
     reasonForAdmission: "",
     admissionDate: new Date().toISOString().split("T")[0],
-    admissionTime: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+    admissionTime: new Date().toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
     department: DEPARTMENTS[0],
     consultantDoctor: DOCTORS[0].name,
     referredBy: "",
@@ -235,7 +275,11 @@ export default function IPDManagementPage() {
     provisionalDiagnosis: "",
     admissionDate: "",
     admissionTime: "",
-    paymentCategory: "Cash" as "Cash" | "TPA / Insurance" | "Ayushman Bharat / MJPJAY" | "Corporate",
+    paymentCategory: "Cash" as
+      | "Cash"
+      | "TPA / Insurance"
+      | "Ayushman Bharat / MJPJAY"
+      | "Corporate",
     status: "Admitted" as "Admitted" | "Discharged",
     dischargeDate: "",
     dischargeTime: "",
@@ -247,7 +291,8 @@ export default function IPDManagementPage() {
     doctorNotes: "",
   });
 
-  const [existingPatientFound, setExistingPatientFound] = useState<Patient | null>(null);
+  const [existingPatientFound, setExistingPatientFound] =
+    useState<Patient | null>(null);
   const [submittingAdmission, setSubmittingAdmission] = useState(false);
   const [successToast, setSuccessToast] = useState<string | null>(null);
 
@@ -257,41 +302,99 @@ export default function IPDManagementPage() {
   };
 
   // Clinical Profile Sub-tab
-  const [profileTab, setProfileTab] = useState<"vitals" | "doctorNotes" | "meds" | "investigations" | "procedures" | "nursing">("vitals");
+  const [profileTab, setProfileTab] = useState<
+    | "vitals"
+    | "doctorNotes"
+    | "meds"
+    | "investigations"
+    | "procedures"
+    | "nursing"
+  >("vitals");
 
   // Clinical Profile Inputs
-  const [vitalsInput, setVitalsInput] = useState({ bp: "120/80", pulse: "72", temp: "98.6", spo2: "99", weight: "", recordedBy: "Staff Nurse" });
-  const [doctorNoteInput, setDoctorNoteInput] = useState({ doctor: DOCTORS[0].name, note: "", plan: "" });
-  const [medInput, setMedInput] = useState({ name: "", dosage: "", route: "Oral", frequency: "BD", timing: "Morning & Night" });
-  const [investigationInput, setInvestigationInput] = useState({ name: "", cost: 500 });
-  const [procedureInput, setProcedureInput] = useState({ name: "", surgeon: DOCTORS[0].name, cost: 5000, notes: "" });
-  const [nursingNoteInput, setNursingNoteInput] = useState<{ shift: "Morning" | "Evening" | "Night"; note: string; nurse: string }>({ shift: "Morning", note: "", nurse: "Staff Nurse" });
+  const [vitalsInput, setVitalsInput] = useState({
+    bp: "120/80",
+    pulse: "72",
+    temp: "98.6",
+    spo2: "99",
+    weight: "",
+    recordedBy: "Staff Nurse",
+  });
+  const [doctorNoteInput, setDoctorNoteInput] = useState({
+    doctor: DOCTORS[0].name,
+    note: "",
+    plan: "",
+  });
+  const [medInput, setMedInput] = useState({
+    name: "",
+    dosage: "",
+    route: "Oral",
+    frequency: "BD",
+    timing: "Morning & Night",
+  });
+  const [investigationInput, setInvestigationInput] = useState({
+    name: "",
+    cost: 500,
+  });
+  const [procedureInput, setProcedureInput] = useState({
+    name: "",
+    surgeon: DOCTORS[0].name,
+    cost: 5000,
+    notes: "",
+  });
+  const [nursingNoteInput, setNursingNoteInput] = useState<{
+    shift: "Morning" | "Evening" | "Night";
+    note: string;
+    nurse: string;
+  }>({ shift: "Morning", note: "", nurse: "Staff Nurse" });
 
   // Advance Payment Modal Input
-  const [advanceInput, setAdvanceInput] = useState({ amount: 5000, mode: "Cash" as const, notes: "Interim Stay Advance" });
+  const [advanceInput, setAdvanceInput] = useState({
+    amount: 5000,
+    mode: "Cash" as const,
+    notes: "Interim Stay Advance",
+  });
 
   // Custom Charge Input
-  const [chargeInput, setChargeInput] = useState({ description: "", amount: 1000, category: "Procedure / Nursing" });
+  const [chargeInput, setChargeInput] = useState({
+    description: "",
+    amount: 1000,
+    category: "Procedure / Nursing",
+  });
 
   // Discharge Form State
   const [dischargeForm, setDischargeForm] = useState({
     admissionDate: "",
     admissionTime: "",
     dischargeDate: new Date().toISOString().split("T")[0],
-    dischargeTime: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+    dischargeTime: new Date().toLocaleTimeString("en-US", {
+      hour: "2-digit",
+      minute: "2-digit",
+    }),
     conditionAtDischarge: "Cured / Stable",
     finalDiagnosis: "",
     treatmentGiven: "",
     dischargeMeds: "",
-    followupDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
+    followupDate: new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+      .toISOString()
+      .split("T")[0],
     doctorNotes: "Review in OPD with reports if fever/pain persists.",
     discount: 0,
     finalPaymentMode: "Cash" as const,
   });
-  const [dischargeTab, setDischargeTab] = useState<"settlement" | "clinical">("settlement");
+  const [dischargeTab, setDischargeTab] = useState<"settlement" | "clinical">(
+    "settlement",
+  );
   const [dischargeChargeInput, setDischargeChargeInput] = useState({
     name: "",
-    category: "Procedure" as "Procedure" | "Investigation" | "Consultation" | "Nursing" | "Medicine" | "Bed" | "Other",
+    category: "Procedure" as
+      | "Procedure"
+      | "Investigation"
+      | "Consultation"
+      | "Nursing"
+      | "Medicine"
+      | "Bed"
+      | "Other",
     unitPrice: "",
     quantity: 1,
   });
@@ -309,9 +412,13 @@ export default function IPDManagementPage() {
   };
 
   // Shared Procedure Suggestions Catalog (merged with custom saved procedures from localStorage)
-  const [procedureCatalog, setProcedureCatalog] = useState(COMPLETE_IPD_CHARGES_CATALOG);
-  const [showDischargeChargeSuggestions, setShowDischargeChargeSuggestions] = useState(false);
-  const [showBillingChargeSuggestions, setShowBillingChargeSuggestions] = useState(false);
+  const [procedureCatalog, setProcedureCatalog] = useState(
+    COMPLETE_IPD_CHARGES_CATALOG,
+  );
+  const [showDischargeChargeSuggestions, setShowDischargeChargeSuggestions] =
+    useState(false);
+  const [showBillingChargeSuggestions, setShowBillingChargeSuggestions] =
+    useState(false);
 
   useEffect(() => {
     if (typeof window === "undefined") return;
@@ -320,21 +427,36 @@ export default function IPDManagementPage() {
       if (savedProcs) {
         const parsed = JSON.parse(savedProcs);
         if (Array.isArray(parsed) && parsed.length > 0) {
-          const existingKeySet = new Set(parsed.map((p: any) => `${(p.name || "").trim().toLowerCase()}___${p.price}`));
+          const existingKeySet = new Set(
+            parsed.map(
+              (p: any) => `${(p.name || "").trim().toLowerCase()}___${p.price}`,
+            ),
+          );
           const filteredDefaults = COMPLETE_IPD_CHARGES_CATALOG.filter(
-            (p) => !existingKeySet.has(`${p.name.trim().toLowerCase()}___${p.price}`)
+            (p) =>
+              !existingKeySet.has(
+                `${p.name.trim().toLowerCase()}___${p.price}`,
+              ),
           );
           setProcedureCatalog([...parsed, ...filteredDefaults]);
         }
       }
-    } catch (_) { }
+    } catch (_) {}
   }, []);
 
-  const saveProcedureToCatalog = (name: string, price: number, category: any = "Procedure") => {
+  const saveProcedureToCatalog = (
+    name: string,
+    price: number,
+    category: any = "Procedure",
+  ) => {
     const trimmed = name.trim();
     if (!trimmed || price < 0) return;
     setProcedureCatalog((prev) => {
-      const existingIdx = prev.findIndex((p) => p.name.trim().toLowerCase() === trimmed.toLowerCase() && p.price === price);
+      const existingIdx = prev.findIndex(
+        (p) =>
+          p.name.trim().toLowerCase() === trimmed.toLowerCase() &&
+          p.price === price,
+      );
       let updated: any[];
       if (existingIdx >= 0) {
         updated = [...prev];
@@ -343,17 +465,27 @@ export default function IPDManagementPage() {
         updated = [{ name: trimmed, price, category }, ...prev];
       }
       try {
-        localStorage.setItem("bhalme_custom_procedures_v2", JSON.stringify(updated));
-      } catch (_) { }
+        localStorage.setItem(
+          "bhalme_custom_procedures_v2",
+          JSON.stringify(updated),
+        );
+      } catch (_) {}
       return updated;
     });
   };
 
   // ── WARD & BED MATRIX STATE (EDITABLE) ──────────────────────
-  const [wardBedConfig, setWardBedConfig] = useState<WardBedConfigItem[]>(DEFAULT_WARD_BED_CONFIG);
+  const [wardBedConfig, setWardBedConfig] = useState<WardBedConfigItem[]>(
+    DEFAULT_WARD_BED_CONFIG,
+  );
   const [showBedConfigModal, setShowBedConfigModal] = useState(false);
-  const [newBedForm, setNewBedForm] = useState({ ward: "General Ward", bedNumber: "" });
-  const [editWardRateForm, setEditWardRateForm] = useState<{ [ward: string]: number }>({});
+  const [newBedForm, setNewBedForm] = useState({
+    ward: "General Ward",
+    bedNumber: "",
+  });
+  const [editWardRateForm, setEditWardRateForm] = useState<{
+    [ward: string]: number;
+  }>({});
   const [transferModal, setTransferModal] = useState<{
     isOpen: boolean;
     admission: IPDAdmission | null;
@@ -369,14 +501,22 @@ export default function IPDManagementPage() {
   // ── OPD PATIENT SELECTOR STATE (BY DATE) ───────────────────
   const [opdPatients, setOpdPatients] = useState<any[]>([]);
   const [selectedOpdDate, setSelectedOpdDate] = useState<string>(
-    new Date().toISOString().split("T")[0]
+    new Date(Date.now() - new Date().getTimezoneOffset() * 60_000)
+      .toISOString()
+      .slice(0, 10),
   );
   const [opdSearchQuery, setOpdSearchQuery] = useState<string>("");
   const [showOpdModal, setShowOpdModal] = useState<boolean>(false);
-  const [importedFromOpd, setImportedFromOpd] = useState<{ token: string; date: string; name: string } | null>(null);
+  const [importedFromOpd, setImportedFromOpd] = useState<{
+    token: string;
+    date: string;
+    name: string;
+  } | null>(null);
 
   // ── CHARGE MANAGEMENT & EDITING STATE ──────────────────────
-  const [editingChargeKey, setEditingChargeKey] = useState<"bed" | "nursing" | "doctor" | null>(null);
+  const [editingChargeKey, setEditingChargeKey] = useState<
+    "bed" | "nursing" | "doctor" | null
+  >(null);
   const [chargeEditForm, setChargeEditForm] = useState({
     dailyRate: 1000,
     billableDays: 1,
@@ -387,11 +527,29 @@ export default function IPDManagementPage() {
     doctorVisits: 1,
     doctorOverride: 0,
   });
-  const [editingInvestigation, setEditingInvestigation] = useState<{ id: string; name: string; cost: number } | null>(null);
+  const [editingInvestigation, setEditingInvestigation] = useState<{
+    id: string;
+    name: string;
+    cost: number;
+  } | null>(null);
   const [newInvBilling, setNewInvBilling] = useState({ name: "", cost: 500 });
-  const [editingProcedure, setEditingProcedure] = useState<{ id: string; name: string; cost: number; surgeon: string } | null>(null);
-  const [newProcBilling, setNewProcBilling] = useState({ name: "", cost: 5000, surgeon: DOCTORS[0].name });
-  const [editingCustomCharge, setEditingCustomCharge] = useState<{ id: string; description: string; amount: number; category: string } | null>(null);
+  const [editingProcedure, setEditingProcedure] = useState<{
+    id: string;
+    name: string;
+    cost: number;
+    surgeon: string;
+  } | null>(null);
+  const [newProcBilling, setNewProcBilling] = useState({
+    name: "",
+    cost: 5000,
+    surgeon: DOCTORS[0].name,
+  });
+  const [editingCustomCharge, setEditingCustomCharge] = useState<{
+    id: string;
+    description: string;
+    amount: number;
+    category: string;
+  } | null>(null);
 
   // Load Admissions, Bed Config, and OPD Patients from Storage
   useEffect(() => {
@@ -407,7 +565,7 @@ export default function IPDManagementPage() {
               adm.id !== "ipd_demo_1" &&
               !adm.id?.startsWith("demo") &&
               adm.name !== "Ramesh Sharma" &&
-              adm.name !== "Smt. Shardabai Patil"
+              adm.name !== "Smt. Shardabai Patil",
           );
           setAdmissions(realAdmissions);
           localStorage.setItem(STORAGE_KEY, JSON.stringify(realAdmissions));
@@ -424,15 +582,24 @@ export default function IPDManagementPage() {
 
     // 2. Bed Configuration
     try {
-      const savedBeds = localStorage.getItem(BED_CONFIG_STORAGE_KEY) || localStorage.getItem("bhalme_ipd_bed_config_v1");
+      const savedBeds =
+        localStorage.getItem(BED_CONFIG_STORAGE_KEY) ||
+        localStorage.getItem("bhalme_ipd_bed_config_v1");
       if (savedBeds) {
         const parsedBeds = JSON.parse(savedBeds);
-        const hasOld = Array.isArray(parsedBeds) && parsedBeds.some((w: any) => w.ward === "General Ward" || w.ward === "ICU");
+        const hasOld =
+          Array.isArray(parsedBeds) &&
+          parsedBeds.some(
+            (w: any) => w.ward === "General Ward" || w.ward === "ICU",
+          );
         if (!hasOld && Array.isArray(parsedBeds) && parsedBeds.length > 0) {
           setWardBedConfig(parsedBeds);
         } else {
           setWardBedConfig(DEFAULT_WARD_BED_CONFIG);
-          localStorage.setItem(BED_CONFIG_STORAGE_KEY, JSON.stringify(DEFAULT_WARD_BED_CONFIG));
+          localStorage.setItem(
+            BED_CONFIG_STORAGE_KEY,
+            JSON.stringify(DEFAULT_WARD_BED_CONFIG),
+          );
         }
       } else {
         setWardBedConfig(DEFAULT_WARD_BED_CONFIG);
@@ -444,7 +611,9 @@ export default function IPDManagementPage() {
 
     // 3. OPD Queue / Patients (Clean load, only real queue entries)
     try {
-      const savedOpd = localStorage.getItem("bhalme_opd_queue_v1") || localStorage.getItem("bhalme_opd_queue");
+      const savedOpd =
+        localStorage.getItem("bhalme_opd_queue_v1") ||
+        localStorage.getItem("bhalme_opd_queue");
       if (savedOpd) {
         const parsedOpd = JSON.parse(savedOpd);
         if (Array.isArray(parsedOpd)) {
@@ -454,7 +623,7 @@ export default function IPDManagementPage() {
               !item.id?.startsWith("opd_d") &&
               item.name !== "Rahul Deshmukh" &&
               item.name !== "Anita Kulkarni" &&
-              item.name !== "Prakash Joshi"
+              item.name !== "Prakash Joshi",
           );
           setOpdPatients(realOpd);
           localStorage.setItem("bhalme_opd_queue_v1", JSON.stringify(realOpd));
@@ -479,29 +648,38 @@ export default function IPDManagementPage() {
         if (raw) {
           const localAdmissions = JSON.parse(raw);
           if (Array.isArray(localAdmissions) && localAdmissions.length > 0) {
-            const dbIds = new Set(liveAdmissions.map((item: any) => item.admission_id || item._id));
-            const unsynced = localAdmissions.filter((item: any) => item?.id && !dbIds.has(item.id));
+            const dbIds = new Set(
+              liveAdmissions.map((item: any) => item.admission_id || item._id),
+            );
+            const unsynced = localAdmissions.filter(
+              (item: any) => item?.id && !dbIds.has(item.id),
+            );
             if (unsynced.length > 0) {
               syncLocalAdmissionsMutation({ admissions: unsynced });
             }
           }
         }
-      } catch { }
+      } catch {}
 
       // 2. Map Convex items to local admissions state & real-time cross-device sync
       if (liveAdmissions.length > 0) {
-        const mapped: IPDAdmission[] = liveAdmissions.map((item: any, idx: number) => {
-          const fallbackIpdNo = item.ipdNumber && item.ipdNumber.trim() ? item.ipdNumber.trim() : String(100 + (idx + 1));
-          return {
-            ...item,
-            id: item.admission_id || item._id,
-            ipdNumber: fallbackIpdNo,
-          };
-        });
+        const mapped: IPDAdmission[] = liveAdmissions.map(
+          (item: any, idx: number) => {
+            const fallbackIpdNo =
+              item.ipdNumber && item.ipdNumber.trim()
+                ? item.ipdNumber.trim()
+                : String(100 + (idx + 1));
+            return {
+              ...item,
+              id: item.admission_id || item._id,
+              ipdNumber: fallbackIpdNo,
+            };
+          },
+        );
         setAdmissions(mapped);
         try {
           localStorage.setItem(STORAGE_KEY, JSON.stringify(mapped));
-        } catch { }
+        } catch {}
 
         // Keep currently open active admission up-to-date across multiple devices
         setActiveAdmission((prevActive) => {
@@ -515,16 +693,25 @@ export default function IPDManagementPage() {
 
   // Real-time synchronization for Bed Config
   useEffect(() => {
-    if (liveBedConfig && Array.isArray(liveBedConfig) && liveBedConfig.length > 0) {
-      const hasOld = liveBedConfig.some((w: any) => w.ward === "General Ward" || w.ward === "ICU");
+    if (
+      liveBedConfig &&
+      Array.isArray(liveBedConfig) &&
+      liveBedConfig.length > 0
+    ) {
+      const hasOld = liveBedConfig.some(
+        (w: any) => w.ward === "General Ward" || w.ward === "ICU",
+      );
       if (hasOld) {
         setWardBedConfig(DEFAULT_WARD_BED_CONFIG);
         saveWardBedConfig(DEFAULT_WARD_BED_CONFIG);
       } else {
         setWardBedConfig(liveBedConfig);
         try {
-          localStorage.setItem(BED_CONFIG_STORAGE_KEY, JSON.stringify(liveBedConfig));
-        } catch { }
+          localStorage.setItem(
+            BED_CONFIG_STORAGE_KEY,
+            JSON.stringify(liveBedConfig),
+          );
+        } catch {}
       }
     } else if (liveBedConfig === null) {
       saveWardBedConfig(DEFAULT_WARD_BED_CONFIG);
@@ -533,25 +720,34 @@ export default function IPDManagementPage() {
 
   // Real-time synchronization for OPD Patients modal in IPD
   useEffect(() => {
-    if (!Array.isArray(liveOpdQueue) && !Array.isArray(liveAppointments)) return;
+    if (!Array.isArray(liveOpdQueue) && !Array.isArray(liveAppointments))
+      return;
 
-    const mappedOpd = (Array.isArray(liveOpdQueue) ? liveOpdQueue : []).map((item: any) => ({
+    const mappedOpd = (Array.isArray(liveOpdQueue) ? liveOpdQueue : []).map(
+      (item: any) => ({
         ...item,
         id: item.queue_id || item._id,
-      }));
+      }),
+    );
     const queuedAppointmentIds = new Set(
       mappedOpd
         .map((item: any) => item.appointmentId)
-        .filter((id: unknown): id is string => typeof id === "string")
+        .filter((id: unknown): id is string => typeof id === "string"),
     );
     const patientByPhoneAndName = new Map(
       (Array.isArray(livePatients) ? livePatients : []).map((patient: any) => [
-        `${String(patient.phone_number || "").replace(/\D/g, "").slice(-10)}:${String(patient.name || "").trim().toLowerCase()}`,
+        `${String(patient.phone_number || "")
+          .replace(/\D/g, "")
+          .slice(-10)}:${String(patient.name || "")
+          .trim()
+          .toLowerCase()}`,
         patient,
-      ])
+      ]),
     );
 
-    for (const appointment of Array.isArray(liveAppointments) ? liveAppointments : []) {
+    for (const appointment of Array.isArray(liveAppointments)
+      ? liveAppointments
+      : []) {
       if (
         !appointment._id ||
         appointment.status === "CANCELLED" ||
@@ -562,14 +758,17 @@ export default function IPDManagementPage() {
         continue;
       }
 
-      const registeredAt = appointmentTimestamp(appointment.date, appointment.time);
+      const registeredAt = appointmentTimestamp(
+        appointment.date,
+        appointment.time,
+      );
       const dateKey = normalizeAppointmentDate(appointment.date);
       if (!registeredAt || !dateKey) continue;
 
       const doctor = appointment.doctor_name || "Dr. Rajesh Gandhi";
       const isGynae = /shillpa|gyn/i.test(doctor);
       const patient = patientByPhoneAndName.get(
-        `${String(appointment.phone).replace(/\D/g, "").slice(-10)}:${String(appointment.name).trim().toLowerCase()}`
+        `${String(appointment.phone).replace(/\D/g, "").slice(-10)}:${String(appointment.name).trim().toLowerCase()}`,
       );
       mappedOpd.push({
         id: `appointment_${appointment._id}`,
@@ -578,13 +777,18 @@ export default function IPDManagementPage() {
         uhid: String(patient?.reference_number || "").replace(/^CH/i, "GNH"),
         patientId: patient?._id,
         name: String(appointment.name),
-        age: appointment.age !== undefined && appointment.age !== null ? String(appointment.age) : "—",
+        age:
+          appointment.age !== undefined && appointment.age !== null
+            ? String(appointment.age)
+            : "—",
         ageUnit: "years",
         sex: patient?.sex || (isGynae ? "Female" : "Male"),
         phone: String(appointment.phone),
         address: appointment.address || patient?.address || "",
         doctor,
-        department: isGynae ? "Obstetrics & Gynaecology" : "Orthopaedics & Joint Replacement",
+        department: isGynae
+          ? "Obstetrics & Gynaecology"
+          : "Orthopaedics & Joint Replacement",
         priority: "Normal",
         visitType: "Appointment",
         status: "Waiting",
@@ -603,7 +807,10 @@ export default function IPDManagementPage() {
   }, [liveOpdQueue, liveAppointments, livePatients]);
 
   // Save Admissions to Storage and Convex DB
-  const saveAdmissions = (newItems: IPDAdmission[], changedItem?: IPDAdmission) => {
+  const saveAdmissions = (
+    newItems: IPDAdmission[],
+    changedItem?: IPDAdmission,
+  ) => {
     setAdmissions(newItems);
     try {
       localStorage.setItem(STORAGE_KEY, JSON.stringify(newItems));
@@ -617,7 +824,7 @@ export default function IPDManagementPage() {
     } else {
       // Sync all items in background
       for (const item of newItems) {
-        saveIpdMutation({ admission: item }).catch(() => { });
+        saveIpdMutation({ admission: item }).catch(() => {});
       }
     }
   };
@@ -638,7 +845,9 @@ export default function IPDManagementPage() {
   // Helper to update active admission & list simultaneously and sync to Convex
   const updateActiveAdmission = (updatedAdm: IPDAdmission) => {
     setActiveAdmission(updatedAdm);
-    const updated = admissions.map((a) => (a.id === updatedAdm.id ? updatedAdm : a));
+    const updated = admissions.map((a) =>
+      a.id === updatedAdm.id ? updatedAdm : a,
+    );
     saveAdmissions(updated);
     saveIpdMutation({ admission: updatedAdm }).catch((err) => {
       console.warn("Could not sync updated admission to Convex:", err);
@@ -656,11 +865,40 @@ export default function IPDManagementPage() {
     return map;
   }, [admissions]);
 
+  useEffect(() => {
+    const firstWard = wardBedConfig[0];
+    setNewBedForm((current) =>
+      wardBedConfig.some((ward) => ward.ward === current.ward)
+        ? current
+        : { ...current, ward: firstWard?.ward || "" },
+    );
+    setNewAdmissionForm((current) => {
+      const ward =
+        wardBedConfig.find((item) => item.ward === current.ward) || firstWard;
+      if (!ward) return { ...current, ward: "", bedNumber: "" };
+      const bedIsAvailable =
+        ward.beds.includes(current.bedNumber) &&
+        !occupiedBeds.has(current.bedNumber);
+      if (current.ward === ward.ward && bedIsAvailable) return current;
+      return {
+        ...current,
+        ward: ward.ward,
+        bedNumber: ward.beds.find((bed) => !occupiedBeds.has(bed)) || "",
+        dailyRate: ward.dailyRate,
+        isCustomWard: false,
+        isCustomBed: false,
+      };
+    });
+  }, [wardBedConfig, occupiedBeds]);
+
   // Phone lookup for existing patient
   const handlePhoneLookup = async (phone: string) => {
     if (phone.trim().length >= 10) {
       try {
-        const found = await getPatientByPhoneNumber(phone.trim(), newAdmissionForm.name?.trim());
+        const found = await getPatientByPhoneNumber(
+          phone.trim(),
+          newAdmissionForm.name?.trim(),
+        );
         if (found) {
           setExistingPatientFound(found);
           setNewAdmissionForm((prev) => ({
@@ -671,7 +909,8 @@ export default function IPDManagementPage() {
             sex: (found.sex as any) || prev.sex,
             address: (found as any).address || prev.address,
             email: (found as any).email || prev.email,
-            whatsapp_number: (found as any).whatsapp_number || prev.whatsapp_number,
+            whatsapp_number:
+              (found as any).whatsapp_number || prev.whatsapp_number,
           }));
         } else {
           setExistingPatientFound(null);
@@ -685,41 +924,97 @@ export default function IPDManagementPage() {
   // Calculate length of stay (days)
   const calculateStayDays = (admissionDate: string, dischargeDate?: string) => {
     const start = new Date(admissionDate).getTime();
-    const end = dischargeDate ? new Date(dischargeDate).getTime() : new Date().getTime();
+    const end = dischargeDate
+      ? new Date(dischargeDate).getTime()
+      : new Date().getTime();
     const diff = Math.ceil((end - start) / (1000 * 60 * 60 * 24));
     return Math.max(1, diff);
   };
 
   // Convert numbers to Indian Rupees in words
   const numberToWordsINR = (amount: number): string => {
-    const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-    const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+    const a = [
+      "",
+      "One ",
+      "Two ",
+      "Three ",
+      "Four ",
+      "Five ",
+      "Six ",
+      "Seven ",
+      "Eight ",
+      "Nine ",
+      "Ten ",
+      "Eleven ",
+      "Twelve ",
+      "Thirteen ",
+      "Fourteen ",
+      "Fifteen ",
+      "Sixteen ",
+      "Seventeen ",
+      "Eighteen ",
+      "Nineteen ",
+    ];
+    const b = [
+      "",
+      "",
+      "Twenty",
+      "Thirty",
+      "Forty",
+      "Fifty",
+      "Sixty",
+      "Seventy",
+      "Eighty",
+      "Ninety",
+    ];
     const num = Math.floor(Math.abs(amount));
-    if (num === 0) return 'Rupees Zero Only';
+    if (num === 0) return "Rupees Zero Only";
 
     function inWords(n: number): string {
       if (n < 20) return a[n];
-      if (n < 100) return b[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + a[n % 10] : ' ');
-      if (n < 1000) return a[Math.floor(n / 100)] + 'Hundred ' + (n % 100 !== 0 ? inWords(n % 100) : '');
-      if (n < 100000) return inWords(Math.floor(n / 1000)) + 'Thousand ' + (n % 1000 !== 0 ? inWords(n % 1000) : '');
-      if (n < 10000000) return inWords(Math.floor(n / 100000)) + 'Lakh ' + (n % 100000 !== 0 ? inWords(n % 100000) : '');
-      return inWords(Math.floor(n / 10000000)) + 'Crore ' + (n % 10000000 !== 0 ? inWords(n % 10000000) : '');
+      if (n < 100)
+        return b[Math.floor(n / 10)] + (n % 10 !== 0 ? " " + a[n % 10] : " ");
+      if (n < 1000)
+        return (
+          a[Math.floor(n / 100)] +
+          "Hundred " +
+          (n % 100 !== 0 ? inWords(n % 100) : "")
+        );
+      if (n < 100000)
+        return (
+          inWords(Math.floor(n / 1000)) +
+          "Thousand " +
+          (n % 1000 !== 0 ? inWords(n % 1000) : "")
+        );
+      if (n < 10000000)
+        return (
+          inWords(Math.floor(n / 100000)) +
+          "Lakh " +
+          (n % 100000 !== 0 ? inWords(n % 100000) : "")
+        );
+      return (
+        inWords(Math.floor(n / 10000000)) +
+        "Crore " +
+        (n % 10000000 !== 0 ? inWords(n % 10000000) : "")
+      );
     }
-    return 'Rupees ' + inWords(num).trim() + ' Only';
+    return "Rupees " + inWords(num).trim() + " Only";
   };
 
   // Open Quick Record Payment modal directly for this patient
-  const handleOpenRecordPayment = (adm: IPDAdmission, returnTo: "none" | "discharge" | "billing" = "none") => {
+  const handleOpenRecordPayment = (
+    adm: IPDAdmission,
+    returnTo: "none" | "discharge" | "billing" = "none",
+  ) => {
     setActiveAdmission(adm);
     setRecordPaymentAdmission(adm);
     setPaymentModalReturnTo(returnTo);
     setEditingAdvanceId(null);
     setEditingReceiptNumber(null);
-    const hasAdvances = (adm.advances || []).length > 0;
     setQuickPaymentForm({
       amount: "",
       mode: "Cash",
-      notes: hasAdvances ? "Stay Installment Payment" : "Admission Advance Deposit",
+      notes: "",
       receivedBy: "Reception Desk",
       date: new Date().toISOString().split("T")[0],
     });
@@ -757,7 +1052,9 @@ export default function IPDManagementPage() {
       // EDIT EXISTING RECEIPT
       finalPayment = {
         id: editingAdvanceId,
-        receiptNumber: editingReceiptNumber || `GNH-REC-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
+        receiptNumber:
+          editingReceiptNumber ||
+          `GNH-REC-${new Date().getFullYear()}-${String(Date.now()).slice(-5)}`,
         date: quickPaymentForm.date || new Date().toISOString().split("T")[0],
         amount: amt,
         mode: quickPaymentForm.mode as any,
@@ -769,7 +1066,9 @@ export default function IPDManagementPage() {
         if (adm.id === recordPaymentAdmission.id) {
           return {
             ...adm,
-            advances: (adm.advances || []).map((a) => (a.id === editingAdvanceId ? finalPayment : a)),
+            advances: (adm.advances || []).map((a) =>
+              a.id === editingAdvanceId ? finalPayment : a,
+            ),
           };
         }
         return adm;
@@ -854,17 +1153,28 @@ export default function IPDManagementPage() {
   };
 
   // Open Payment Receipt linked directly to the patient
-  const handleOpenPatientReceipt = (adm: IPDAdmission, specificAdvance?: any) => {
+  const handleOpenPatientReceipt = (
+    adm: IPDAdmission,
+    specificAdvance?: any,
+  ) => {
     setActiveAdmission(adm);
-    const targetAdv = specificAdvance || (adm.advances && adm.advances.length > 0 ? adm.advances[adm.advances.length - 1] : {
-      id: `adv_${Date.now()}`,
-      receiptNumber: `GNH-REC-${new Date().getFullYear()}-${adm.ipdNumber.replace(/^IPD-\d+-/, '')}`,
-      date: new Date().toISOString().split("T")[0],
-      amount: adm.advances?.reduce((sum, a) => sum + (Number(a.amount) || 0), 0) || 0,
-      mode: "Cash",
-      notes: "Inpatient Payment / Advance Deposit",
-      receivedBy: "Reception Desk",
-    });
+    const targetAdv =
+      specificAdvance ||
+      (adm.advances && adm.advances.length > 0
+        ? adm.advances[adm.advances.length - 1]
+        : {
+            id: `adv_${Date.now()}`,
+            receiptNumber: `GNH-REC-${new Date().getFullYear()}-${adm.ipdNumber.replace(/^IPD-\d+-/, "")}`,
+            date: new Date().toISOString().split("T")[0],
+            amount:
+              adm.advances?.reduce(
+                (sum, a) => sum + (Number(a.amount) || 0),
+                0,
+              ) || 0,
+            mode: "Cash",
+            notes: "Inpatient Payment / Advance Deposit",
+            receivedBy: "Reception Desk",
+          });
 
     setPrintReceiptData({
       patient: adm,
@@ -874,27 +1184,71 @@ export default function IPDManagementPage() {
   };
 
   // Calculate running bill for an admission with override support
-  const calculateRunningBill = (admission: IPDAdmission, dischargeDateOverride?: string) => {
-    const effectiveDischargeDate = dischargeDateOverride !== undefined ? dischargeDateOverride : admission.dischargeDate;
-    const rawDays = calculateStayDays(admission.admissionDate, effectiveDischargeDate);
+  const calculateRunningBill = (
+    admission: IPDAdmission,
+    dischargeDateOverride?: string,
+  ) => {
+    const effectiveDischargeDate =
+      dischargeDateOverride !== undefined
+        ? dischargeDateOverride
+        : admission.dischargeDate;
+    const rawDays = calculateStayDays(
+      admission.admissionDate,
+      effectiveDischargeDate,
+    );
     const days = admission.billableDaysOverride ?? rawDays;
-    const dailyRate = admission.dailyRate !== undefined ? Number(admission.dailyRate) : 0;
-    const bedCharges = admission.bedChargesOverride !== undefined ? admission.bedChargesOverride : (days * dailyRate);
+    const dailyRate =
+      admission.dailyRate !== undefined ? Number(admission.dailyRate) : 0;
+    const bedCharges =
+      admission.bedChargesOverride !== undefined
+        ? admission.bedChargesOverride
+        : days * dailyRate;
 
-    const nursingRate = admission.nursingRatePerDay !== undefined ? Number(admission.nursingRatePerDay) : 0;
-    const nursingCharges = admission.nursingChargesOverride !== undefined ? admission.nursingChargesOverride : (days * nursingRate);
+    const nursingRate =
+      admission.nursingRatePerDay !== undefined
+        ? Number(admission.nursingRatePerDay)
+        : 0;
+    const nursingCharges =
+      admission.nursingChargesOverride !== undefined
+        ? admission.nursingChargesOverride
+        : days * nursingRate;
 
     const rawDocVisits = Math.max(days, (admission.doctorNotes || []).length);
-    const doctorVisitsCount = admission.doctorVisitsCountOverride ?? rawDocVisits;
-    const doctorRate = admission.doctorRatePerVisit !== undefined ? Number(admission.doctorRatePerVisit) : 0;
-    const doctorCharges = admission.doctorChargesOverride !== undefined ? admission.doctorChargesOverride : (doctorVisitsCount * doctorRate);
+    const doctorVisitsCount =
+      admission.doctorVisitsCountOverride ?? rawDocVisits;
+    const doctorRate =
+      admission.doctorRatePerVisit !== undefined
+        ? Number(admission.doctorRatePerVisit)
+        : 0;
+    const doctorCharges =
+      admission.doctorChargesOverride !== undefined
+        ? admission.doctorChargesOverride
+        : doctorVisitsCount * doctorRate;
 
-    const investigationsTotal = (admission.investigations || []).reduce((sum, i) => sum + (Number(i.cost) || 0), 0);
-    const proceduresTotal = (admission.procedures || []).reduce((sum, p) => sum + (Number(p.cost) || 0), 0);
-    const customChargesTotal = (admission.customCharges || []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+    const investigationsTotal = (admission.investigations || []).reduce(
+      (sum, i) => sum + (Number(i.cost) || 0),
+      0,
+    );
+    const proceduresTotal = (admission.procedures || []).reduce(
+      (sum, p) => sum + (Number(p.cost) || 0),
+      0,
+    );
+    const customChargesTotal = (admission.customCharges || []).reduce(
+      (sum, c) => sum + (Number(c.amount) || 0),
+      0,
+    );
 
-    const grossTotal = bedCharges + nursingCharges + doctorCharges + investigationsTotal + proceduresTotal + customChargesTotal;
-    const totalAdvances = (admission.advances || []).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+    const grossTotal =
+      bedCharges +
+      nursingCharges +
+      doctorCharges +
+      investigationsTotal +
+      proceduresTotal +
+      customChargesTotal;
+    const totalAdvances = (admission.advances || []).reduce(
+      (sum, a) => sum + (Number(a.amount) || 0),
+      0,
+    );
     const balanceDue = grossTotal - totalAdvances;
 
     return {
@@ -918,32 +1272,62 @@ export default function IPDManagementPage() {
   const initDischargeFormForAdmission = (adm: IPDAdmission) => {
     setActiveAdmission(adm);
     const bill = calculateRunningBill(adm);
-    const procSummary = adm.procedures && adm.procedures.length > 0
-      ? `Procedures / Surgeries: ${adm.procedures.map((p) => `${p.name} (${p.date}${p.surgeon ? ` by ${p.surgeon}` : ""})`).join("; ")}. `
-      : "";
-    const medSummary = adm.medications && adm.medications.length > 0
-      ? adm.medications
-        .filter((m) => m.status === "Active" || !m.status)
-        .map((m) => `${m.name} - ${m.dosage || "1-0-1"} - ${m.timing || "5 days"}`)
-        .join("\n")
-      : "";
+    const procSummary =
+      adm.procedures && adm.procedures.length > 0
+        ? `Procedures / Surgeries: ${adm.procedures.map((p) => `${p.name} (${p.date}${p.surgeon ? ` by ${p.surgeon}` : ""})`).join("; ")}. `
+        : "";
+    const medSummary =
+      adm.medications && adm.medications.length > 0
+        ? adm.medications
+            .filter((m) => m.status === "Active" || !m.status)
+            .map(
+              (m) =>
+                `${m.name} - ${m.dosage || "1-0-1"} - ${m.timing || "5 days"}`,
+            )
+            .join("\n")
+        : "";
 
     setDischargeForm({
-      admissionDate: adm.admissionDate || new Date().toISOString().split("T")[0],
+      admissionDate:
+        adm.admissionDate || new Date().toISOString().split("T")[0],
       admissionTime: adm.admissionTime || "",
-      dischargeDate: adm.dischargeDate || new Date().toISOString().split("T")[0],
-      dischargeTime: adm.dischargeTime || new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
-      conditionAtDischarge: adm.dischargeSummary?.conditionAtDischarge || "Cured / Stable",
-      finalDiagnosis: adm.dischargeSummary?.finalDiagnosis || adm.provisionalDiagnosis || "",
-      treatmentGiven: adm.dischargeSummary?.treatmentGiven || `${procSummary}Inpatient care for ${bill.days} days in ${adm.ward}.`.trim(),
-      dischargeMeds: adm.dischargeSummary?.dischargeMeds || medSummary || "Continue prescribed oral medications for 5 days.",
-      followupDate: adm.dischargeSummary?.followupDate || new Date(Date.now() + 7 * 24 * 60 * 60 * 1000).toISOString().split("T")[0],
-      doctorNotes: adm.dischargeSummary?.doctorNotes || "Review in OPD after 7 days. Report immediately if fever or wound pain/discharge develops.",
+      dischargeDate:
+        adm.dischargeDate || new Date().toISOString().split("T")[0],
+      dischargeTime:
+        adm.dischargeTime ||
+        new Date().toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      conditionAtDischarge:
+        adm.dischargeSummary?.conditionAtDischarge || "Cured / Stable",
+      finalDiagnosis:
+        adm.dischargeSummary?.finalDiagnosis || adm.provisionalDiagnosis || "",
+      treatmentGiven:
+        adm.dischargeSummary?.treatmentGiven ||
+        `${procSummary}Inpatient care for ${bill.days} days in ${adm.ward}.`.trim(),
+      dischargeMeds:
+        adm.dischargeSummary?.dischargeMeds ||
+        medSummary ||
+        "Continue prescribed oral medications for 5 days.",
+      followupDate:
+        adm.dischargeSummary?.followupDate ||
+        new Date(Date.now() + 7 * 24 * 60 * 60 * 1000)
+          .toISOString()
+          .split("T")[0],
+      doctorNotes:
+        adm.dischargeSummary?.doctorNotes ||
+        "Review in OPD after 7 days. Report immediately if fever or wound pain/discharge develops.",
       discount: adm.finalSettlement?.discount || 0,
       finalPaymentMode: (adm.finalSettlement?.paymentMode as any) || "Cash",
     });
     setDischargeTab("settlement");
-    setDischargeChargeInput({ name: "", category: "Procedure", unitPrice: "", quantity: 1 });
+    setDischargeChargeInput({
+      name: "",
+      category: "Procedure",
+      unitPrice: "",
+      quantity: 1,
+    });
   };
 
   // ── OPD PATIENT SELECTOR HANDLER ───────────────────────────
@@ -954,7 +1338,11 @@ export default function IPDManagementPage() {
       uhid: targetUhid,
       name: opdPt.name || "",
       age: String(opdPt.age || ""),
-      sex: (opdPt.sex === "Female" ? "Female" : opdPt.sex === "Other" ? "Other" : "Male") as any,
+      sex: (opdPt.sex === "Female"
+        ? "Female"
+        : opdPt.sex === "Other"
+          ? "Other"
+          : "Male") as any,
       phone: opdPt.phone || "",
       address: opdPt.address || "",
       consultantDoctor: opdPt.doctor || prev.consultantDoctor,
@@ -962,9 +1350,10 @@ export default function IPDManagementPage() {
       provisionalDiagnosis: opdPt.visitType
         ? `${opdPt.visitType} (Transferred from OPD)`
         : "Inpatient Observation & Care",
-      reasonForAdmission: opdPt.priority === "Emergency"
-        ? "Emergency Inpatient Admission"
-        : "Admitted from OPD Consultation",
+      reasonForAdmission:
+        opdPt.priority === "Emergency"
+          ? "Emergency Inpatient Admission"
+          : "Admitted from OPD Consultation",
       medicalHistory: opdPt.vitals?.bp
         ? `OPD Vitals: BP ${opdPt.vitals.bp}, Pulse ${opdPt.vitals.pulse || "—"}, Temp ${opdPt.vitals.temperature || "98.6"}°F, SpO2 ${opdPt.vitals.spo2 || "—"}%`
         : "",
@@ -983,12 +1372,16 @@ export default function IPDManagementPage() {
 
     setImportedFromOpd({
       token: opdPt.token || "OPD",
-      date: opdPt.registeredAt ? opdPt.registeredAt.slice(0, 10) : selectedOpdDate,
+      date: opdPt.registeredAt
+        ? opdPt.registeredAt.slice(0, 10)
+        : selectedOpdDate,
       name: opdPt.name,
     });
     setShowOpdModal(false);
     setActiveTab("admit");
-    setSuccessToast(`Patient ${opdPt.name} imported from OPD (Token #${opdPt.token}). Select ward & bed to complete admission.`);
+    setSuccessToast(
+      `Patient ${opdPt.name} imported from OPD (Token #${opdPt.token}). Select ward & bed to complete admission.`,
+    );
   };
 
   // ── BED CONFIGURATION HANDLERS ─────────────────────────────
@@ -1011,13 +1404,82 @@ export default function IPDManagementPage() {
       return w;
     });
     saveWardBedConfig(updated);
+    setNewAdmissionForm((prev) =>
+      prev.ward === newBedForm.ward && !prev.bedNumber
+        ? { ...prev, bedNumber: cleanBed, isCustomBed: false }
+        : prev,
+    );
     setNewBedForm({ ...newBedForm, bedNumber: "" });
-    setSuccessToast(`Bed ${cleanBed} added to ${newBedForm.ward} successfully.`);
+    setSuccessToast(
+      `Bed ${cleanBed} added to ${newBedForm.ward} successfully.`,
+    );
+  };
+
+  const handleAddWard = (name: string, dailyRate: number) => {
+    const ward = name.trim();
+    if (!ward || !Number.isFinite(dailyRate) || dailyRate < 0) return false;
+    if (
+      wardBedConfig.some(
+        (item) => item.ward.toLowerCase() === ward.toLowerCase(),
+      )
+    ) {
+      alert("This ward already exists.");
+      return false;
+    }
+    saveWardBedConfig([...wardBedConfig, { ward, dailyRate, beds: [] }]);
+    setNewBedForm({ ward, bedNumber: "" });
+    setNewAdmissionForm((prev) => ({
+      ...prev,
+      ward,
+      bedNumber: "",
+      dailyRate,
+      isCustomWard: false,
+      isCustomBed: false,
+    }));
+    setSuccessToast(
+      `${ward} added. Add a bed to make it available for admission.`,
+    );
+    return true;
+  };
+
+  const handleDeleteWard = (wardName: string) => {
+    if (wardBedConfig.length <= 1) {
+      alert(
+        "Keep at least one ward. Add a replacement ward before deleting this one.",
+      );
+      return;
+    }
+    const ward = wardBedConfig.find((item) => item.ward === wardName);
+    if (!ward || ward.beds.some((bed) => occupiedBeds.has(bed))) {
+      alert("Move or discharge patients from this ward before deleting it.");
+      return;
+    }
+    if (
+      !confirm(`Delete ${wardName} and its ${ward.beds.length} vacant bed(s)?`)
+    )
+      return;
+    const updated = wardBedConfig.filter((item) => item.ward !== wardName);
+    saveWardBedConfig(updated);
+    const first = updated[0];
+    setNewBedForm({ ward: first?.ward || "", bedNumber: "" });
+    setNewAdmissionForm((prev) => ({
+      ...prev,
+      ward: prev.ward === wardName ? first?.ward || "" : prev.ward,
+      bedNumber:
+        prev.ward === wardName
+          ? first?.beds.find((bed) => !occupiedBeds.has(bed)) || ""
+          : prev.bedNumber,
+      dailyRate:
+        prev.ward === wardName ? first?.dailyRate || 0 : prev.dailyRate,
+    }));
+    setSuccessToast(`${wardName} deleted.`);
   };
 
   const handleDeleteBed = (wardName: string, bedId: string) => {
     if (occupiedBeds.has(bedId)) {
-      alert(`Cannot delete Bed ${bedId} because it is currently occupied by an admitted patient!`);
+      alert(
+        `Cannot delete Bed ${bedId} because it is currently occupied by an admitted patient!`,
+      );
       return;
     }
     if (!confirm(`Are you sure you want to remove Bed ${bedId}?`)) return;
@@ -1028,11 +1490,22 @@ export default function IPDManagementPage() {
       return w;
     });
     saveWardBedConfig(updated);
+    setNewAdmissionForm((prev) =>
+      prev.ward === wardName && prev.bedNumber === bedId
+        ? {
+            ...prev,
+            bedNumber:
+              updated
+                .find((ward) => ward.ward === wardName)
+                ?.beds.find((bed) => !occupiedBeds.has(bed)) || "",
+          }
+        : prev,
+    );
     setSuccessToast(`Bed ${bedId} removed successfully.`);
   };
 
   const handleUpdateWardRate = (wardName: string, newRate: number) => {
-    if (newRate <= 0) return;
+    if (newRate < 0) return;
     const updated = wardBedConfig.map((w) => {
       if (w.ward === wardName) {
         return { ...w, dailyRate: newRate };
@@ -1040,7 +1513,9 @@ export default function IPDManagementPage() {
       return w;
     });
     saveWardBedConfig(updated);
-    setSuccessToast(`Daily room rate for ${wardName} updated to ₹${newRate}/day.`);
+    setSuccessToast(
+      `Daily room rate for ${wardName} updated to ₹${newRate}/day.`,
+    );
   };
 
   const handleResetBedConfig = () => {
@@ -1056,7 +1531,9 @@ export default function IPDManagementPage() {
       return;
     }
     const adm = transferModal.admission;
-    const targetWardConfig = wardBedConfig.find((w) => w.ward === transferModal.targetWard);
+    const targetWardConfig = wardBedConfig.find(
+      (w) => w.ward === transferModal.targetWard,
+    );
     const newDailyRate = targetWardConfig?.dailyRate || adm.dailyRate;
 
     const updated = admissions.map((item) => {
@@ -1071,7 +1548,10 @@ export default function IPDManagementPage() {
             {
               id: `dn_${Date.now()}`,
               date: new Date().toISOString().split("T")[0],
-              time: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+              time: new Date().toLocaleTimeString("en-US", {
+                hour: "2-digit",
+                minute: "2-digit",
+              }),
               doctor: item.consultantDoctor,
               note: `Patient transferred from Bed ${adm.bedNumber} (${adm.ward}) to Bed ${transferModal.targetBed} (${transferModal.targetWard}).`,
               plan: `Continue treatment plan in ${transferModal.targetWard}. Room rate: ₹${newDailyRate}/day.`,
@@ -1083,8 +1563,15 @@ export default function IPDManagementPage() {
     });
 
     saveAdmissions(updated);
-    setTransferModal({ isOpen: false, admission: null, targetWard: "", targetBed: "" });
-    setSuccessToast(`Patient transferred from ${adm.bedNumber} to ${transferModal.targetBed} (${transferModal.targetWard}) successfully.`);
+    setTransferModal({
+      isOpen: false,
+      admission: null,
+      targetWard: "",
+      targetBed: "",
+    });
+    setSuccessToast(
+      `Patient transferred from ${adm.bedNumber} to ${transferModal.targetBed} (${transferModal.targetWard}) successfully.`,
+    );
   };
 
   // ── CHARGE EDITING & MANAGEMENT HANDLERS ───────────────────
@@ -1095,13 +1582,26 @@ export default function IPDManagementPage() {
     const updatedAdm: IPDAdmission = {
       ...adm,
       dailyRate: chargeEditForm.dailyRate,
-      billableDaysOverride: chargeEditForm.billableDays > 0 ? chargeEditForm.billableDays : undefined,
-      bedChargesOverride: chargeEditForm.bedOverride > 0 ? chargeEditForm.bedOverride : undefined,
+      billableDaysOverride:
+        chargeEditForm.billableDays > 0
+          ? chargeEditForm.billableDays
+          : undefined,
+      bedChargesOverride:
+        chargeEditForm.bedOverride > 0 ? chargeEditForm.bedOverride : undefined,
       nursingRatePerDay: chargeEditForm.nursingRate,
-      nursingChargesOverride: chargeEditForm.nursingOverride > 0 ? chargeEditForm.nursingOverride : undefined,
+      nursingChargesOverride:
+        chargeEditForm.nursingOverride > 0
+          ? chargeEditForm.nursingOverride
+          : undefined,
       doctorRatePerVisit: chargeEditForm.doctorRate,
-      doctorVisitsCountOverride: chargeEditForm.doctorVisits > 0 ? chargeEditForm.doctorVisits : undefined,
-      doctorChargesOverride: chargeEditForm.doctorOverride > 0 ? chargeEditForm.doctorOverride : undefined,
+      doctorVisitsCountOverride:
+        chargeEditForm.doctorVisits > 0
+          ? chargeEditForm.doctorVisits
+          : undefined,
+      doctorChargesOverride:
+        chargeEditForm.doctorOverride > 0
+          ? chargeEditForm.doctorOverride
+          : undefined,
     };
 
     updateActiveAdmission(updatedAdm);
@@ -1118,8 +1618,12 @@ export default function IPDManagementPage() {
       ...adm,
       investigations: adm.investigations.map((inv) =>
         inv.id === editingInvestigation.id
-          ? { ...inv, name: editingInvestigation.name, cost: Number(editingInvestigation.cost) }
-          : inv
+          ? {
+              ...inv,
+              name: editingInvestigation.name,
+              cost: Number(editingInvestigation.cost),
+            }
+          : inv,
       ),
     };
     updateActiveAdmission(updated);
@@ -1161,7 +1665,9 @@ export default function IPDManagementPage() {
     };
     updateActiveAdmission(updated);
     setNewInvBilling({ name: "", cost: 500 });
-    setSuccessToast(`Added investigation charge: ${newInv.name} (₹${newInv.cost})`);
+    setSuccessToast(
+      `Added investigation charge: ${newInv.name} (₹${newInv.cost})`,
+    );
   };
 
   const handleUpdateProcedure = (admId: string) => {
@@ -1173,8 +1679,13 @@ export default function IPDManagementPage() {
       ...adm,
       procedures: adm.procedures.map((p) =>
         p.id === editingProcedure.id
-          ? { ...p, name: editingProcedure.name, cost: Number(editingProcedure.cost), surgeon: editingProcedure.surgeon }
-          : p
+          ? {
+              ...p,
+              name: editingProcedure.name,
+              cost: Number(editingProcedure.cost),
+              surgeon: editingProcedure.surgeon,
+            }
+          : p,
       ),
     };
     updateActiveAdmission(updated);
@@ -1183,7 +1694,8 @@ export default function IPDManagementPage() {
   };
 
   const handleDeleteProcedure = (admId: string, procId: string) => {
-    if (!confirm("Remove this procedure / surgery charge from the bill?")) return;
+    if (!confirm("Remove this procedure / surgery charge from the bill?"))
+      return;
     const adm = admissions.find((a) => a.id === admId);
     if (!adm) return;
 
@@ -1216,7 +1728,9 @@ export default function IPDManagementPage() {
     };
     updateActiveAdmission(updated);
     setNewProcBilling({ name: "", cost: 5000, surgeon: DOCTORS[0].name });
-    setSuccessToast(`Added procedure charge: ${newProc.name} (₹${newProc.cost})`);
+    setSuccessToast(
+      `Added procedure charge: ${newProc.name} (₹${newProc.cost})`,
+    );
   };
 
   const handleUpdateCustomCharge = (admId: string) => {
@@ -1229,12 +1743,12 @@ export default function IPDManagementPage() {
       customCharges: adm.customCharges.map((cc) =>
         cc.id === editingCustomCharge.id
           ? {
-            ...cc,
-            description: editingCustomCharge.description,
-            amount: Number(editingCustomCharge.amount),
-            category: editingCustomCharge.category,
-          }
-          : cc
+              ...cc,
+              description: editingCustomCharge.description,
+              amount: Number(editingCustomCharge.amount),
+              category: editingCustomCharge.category,
+            }
+          : cc,
       ),
     };
     updateActiveAdmission(updated);
@@ -1281,16 +1795,32 @@ export default function IPDManagementPage() {
       return;
     }
     if (cleanPhone.length !== 10) {
-      alert(`Mobile number must be exactly 10 digits. You have entered ${cleanPhone.length} digits.`);
+      alert(
+        `Mobile number must be exactly 10 digits. You have entered ${cleanPhone.length} digits.`,
+      );
       return;
     }
 
-    const effectiveWard = newAdmissionForm.isCustomWard && newAdmissionForm.customWardName.trim()
-      ? newAdmissionForm.customWardName.trim()
-      : newAdmissionForm.ward;
-    const effectiveBed = newAdmissionForm.isCustomBed && newAdmissionForm.customBedNumber.trim()
-      ? newAdmissionForm.customBedNumber.trim()
-      : newAdmissionForm.bedNumber;
+    const autoSeq = getNextIpdNumber(admissions);
+    const ipdNumber = newAdmissionForm.ipdNumber?.trim() || autoSeq;
+    if (
+      admissions.some(
+        (admission) =>
+          admission.ipdNumber.toLowerCase() === ipdNumber.toLowerCase(),
+      )
+    ) {
+      alert(`IPD number ${ipdNumber} is already in use.`);
+      return;
+    }
+
+    const effectiveWard =
+      newAdmissionForm.isCustomWard && newAdmissionForm.customWardName.trim()
+        ? newAdmissionForm.customWardName.trim()
+        : newAdmissionForm.ward;
+    const effectiveBed =
+      newAdmissionForm.isCustomBed && newAdmissionForm.customBedNumber.trim()
+        ? newAdmissionForm.customBedNumber.trim()
+        : newAdmissionForm.bedNumber;
 
     if (!effectiveBed.trim()) {
       alert("Please select or enter a bed number.");
@@ -1298,7 +1828,11 @@ export default function IPDManagementPage() {
     }
 
     if (occupiedBeds.has(effectiveBed)) {
-      if (!confirm(`Bed ${effectiveBed} is currently recorded as occupied. Do you still want to proceed with assigning this bed?`)) {
+      if (
+        !confirm(
+          `Bed ${effectiveBed} is currently recorded as occupied. Do you still want to proceed with assigning this bed?`,
+        )
+      ) {
         return;
       }
     }
@@ -1325,16 +1859,15 @@ export default function IPDManagementPage() {
           uhid = existingPatientFound.reference_number.replace(/^CH/i, "GNH");
         } else if (patientId) {
           const pt = await getPatientById(patientId);
-          if (pt?.reference_number) uhid = pt.reference_number.replace(/^CH/i, "GNH");
+          if (pt?.reference_number)
+            uhid = pt.reference_number.replace(/^CH/i, "GNH");
         }
       } catch (e) {
         console.warn("Could not sync patient with Convex directly:", e);
       }
 
-      // Next IPD Number (Sequential e.g. 119)
+      // Sequential IPD number, starting at 001 for a new hospital.
       const year = new Date().getFullYear();
-      const autoSeq = String(100 + admissions.length + 1);
-      const ipdNumber = newAdmissionForm.ipdNumber?.trim() || autoSeq;
 
       const dailyRate = Number(newAdmissionForm.dailyRate) || 0;
       const nursingRate = Number(newAdmissionForm.nursingRate) || 0;
@@ -1368,8 +1901,10 @@ export default function IPDManagementPage() {
         whatsapp_number: newAdmissionForm.whatsapp_number.trim() || undefined,
         medicalHistory: newAdmissionForm.medicalHistory.trim(),
         allergies: newAdmissionForm.allergies.trim(),
-        provisionalDiagnosis: newAdmissionForm.provisionalDiagnosis.trim() || "Under Observation",
-        reasonForAdmission: newAdmissionForm.reasonForAdmission.trim() || "Inpatient Care",
+        provisionalDiagnosis:
+          newAdmissionForm.provisionalDiagnosis.trim() || "Under Observation",
+        reasonForAdmission:
+          newAdmissionForm.reasonForAdmission.trim() || "Inpatient Care",
         admissionDate: newAdmissionForm.admissionDate,
         admissionTime: newAdmissionForm.admissionTime,
         department: newAdmissionForm.department,
@@ -1423,12 +1958,15 @@ export default function IPDManagementPage() {
       const updated = [newAdmission, ...admissions];
       saveAdmissions(updated, newAdmission);
 
-      setSuccessToast(`Patient ${newAdmission.name} admitted successfully to Bed ${newAdmission.bedNumber} (IPD No: ${newAdmission.ipdNumber})!`);
+      setSuccessToast(
+        `Patient ${newAdmission.name} admitted successfully to Bed ${newAdmission.bedNumber} (IPD No: ${newAdmission.ipdNumber})!`,
+      );
       setActiveTab("dashboard");
 
       // Reset form
       const nextConf = wardBedConfig[0];
-      const nextVacantBed = nextConf?.beds.find((b) => !occupiedBeds.has(b)) || "GW-01";
+      const nextVacantBed =
+        nextConf?.beds.find((b) => !occupiedBeds.has(b)) || "";
       setNewAdmissionForm({
         uhid: "",
         ipdNumber: "",
@@ -1444,18 +1982,21 @@ export default function IPDManagementPage() {
         provisionalDiagnosis: "",
         reasonForAdmission: "",
         admissionDate: new Date().toISOString().split("T")[0],
-        admissionTime: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+        admissionTime: new Date().toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
         department: DEPARTMENTS[0],
         consultantDoctor: DOCTORS[0].name,
         referredBy: "",
         paymentCategory: "Cash",
-        ward: "General Ward",
+        ward: nextConf?.ward || "",
         isCustomWard: false,
         customWardName: "",
         bedNumber: nextVacantBed,
         isCustomBed: false,
         customBedNumber: "",
-        dailyRate: 0,
+        dailyRate: nextConf?.dailyRate || 0,
         nursingRate: 0,
         doctorVisitFee: 0,
         initialAdvance: 0,
@@ -1496,10 +2037,18 @@ export default function IPDManagementPage() {
       admissionTime: adm.admissionTime,
       paymentCategory: adm.paymentCategory,
       status: adm.status,
-      dischargeDate: adm.dischargeDate || new Date().toISOString().split("T")[0],
-      dischargeTime: adm.dischargeTime || new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
-      conditionAtDischarge: adm.dischargeSummary?.conditionAtDischarge || "Cured / Stable",
-      finalDiagnosis: adm.dischargeSummary?.finalDiagnosis || adm.provisionalDiagnosis || "",
+      dischargeDate:
+        adm.dischargeDate || new Date().toISOString().split("T")[0],
+      dischargeTime:
+        adm.dischargeTime ||
+        new Date().toLocaleTimeString("en-US", {
+          hour: "2-digit",
+          minute: "2-digit",
+        }),
+      conditionAtDischarge:
+        adm.dischargeSummary?.conditionAtDischarge || "Cured / Stable",
+      finalDiagnosis:
+        adm.dischargeSummary?.finalDiagnosis || adm.provisionalDiagnosis || "",
       treatmentGiven: adm.dischargeSummary?.treatmentGiven || "",
       dischargeMeds: adm.dischargeSummary?.dischargeMeds || "",
       followupDate: adm.dischargeSummary?.followupDate || "",
@@ -1515,15 +2064,39 @@ export default function IPDManagementPage() {
       return;
     }
 
-    const effectiveWard = editAdmissionForm.isCustomWard && editAdmissionForm.ward.trim()
-      ? editAdmissionForm.ward.trim()
-      : editAdmissionForm.ward;
-    const effectiveBed = editAdmissionForm.isCustomBed && editAdmissionForm.bedNumber.trim()
-      ? editAdmissionForm.bedNumber.trim()
-      : editAdmissionForm.bedNumber;
+    const effectiveWard =
+      editAdmissionForm.isCustomWard && editAdmissionForm.ward.trim()
+        ? editAdmissionForm.ward.trim()
+        : editAdmissionForm.ward;
+    const effectiveBed =
+      editAdmissionForm.isCustomBed && editAdmissionForm.bedNumber.trim()
+        ? editAdmissionForm.bedNumber.trim()
+        : editAdmissionForm.bedNumber;
 
     if (!effectiveBed.trim()) {
       alert("Please specify a bed number.");
+      return;
+    }
+
+    if (
+      admissions.some(
+        (admission) =>
+          admission.id !== editAdmissionForm.id &&
+          admission.ipdNumber.toLowerCase() ===
+            editAdmissionForm.ipdNumber.trim().toLowerCase(),
+      )
+    ) {
+      alert("This IPD number is already in use.");
+      return;
+    }
+
+    const otherOccupant = occupiedBeds.get(effectiveBed);
+    if (
+      editAdmissionForm.status === "Admitted" &&
+      otherOccupant &&
+      otherOccupant.id !== editAdmissionForm.id
+    ) {
+      alert(`Bed ${effectiveBed} is occupied by another patient.`);
       return;
     }
 
@@ -1543,24 +2116,56 @@ export default function IPDManagementPage() {
           consultantDoctor: editAdmissionForm.consultantDoctor,
           ward: effectiveWard,
           bedNumber: effectiveBed,
-          dailyRate: Number(editAdmissionForm.dailyRate) || adm.dailyRate,
-          nursingRatePerDay: Number(editAdmissionForm.nursingRatePerDay) || adm.nursingRatePerDay,
-          doctorRatePerVisit: Number(editAdmissionForm.doctorRatePerVisit) || adm.doctorRatePerVisit,
-          provisionalDiagnosis: editAdmissionForm.provisionalDiagnosis.trim() || adm.provisionalDiagnosis,
+          dailyRate: Math.max(0, Number(editAdmissionForm.dailyRate)),
+          nursingRatePerDay: Math.max(
+            0,
+            Number(editAdmissionForm.nursingRatePerDay),
+          ),
+          doctorRatePerVisit: Math.max(
+            0,
+            Number(editAdmissionForm.doctorRatePerVisit),
+          ),
+          provisionalDiagnosis:
+            editAdmissionForm.provisionalDiagnosis.trim() ||
+            adm.provisionalDiagnosis,
           admissionDate: editAdmissionForm.admissionDate,
           admissionTime: editAdmissionForm.admissionTime,
           paymentCategory: editAdmissionForm.paymentCategory as any,
           status: editAdmissionForm.status,
-          dischargeDate: isDischarged ? (editAdmissionForm.dischargeDate || adm.dischargeDate) : adm.dischargeDate,
-          dischargeTime: isDischarged ? (editAdmissionForm.dischargeTime || adm.dischargeTime) : adm.dischargeTime,
-          dischargeSummary: isDischarged ? {
-            conditionAtDischarge: editAdmissionForm.conditionAtDischarge || adm.dischargeSummary?.conditionAtDischarge || "Cured / Stable",
-            finalDiagnosis: editAdmissionForm.finalDiagnosis || adm.dischargeSummary?.finalDiagnosis || editAdmissionForm.provisionalDiagnosis,
-            treatmentGiven: editAdmissionForm.treatmentGiven || adm.dischargeSummary?.treatmentGiven || "",
-            dischargeMeds: editAdmissionForm.dischargeMeds || adm.dischargeSummary?.dischargeMeds || "",
-            followupDate: editAdmissionForm.followupDate || adm.dischargeSummary?.followupDate || "",
-            doctorNotes: editAdmissionForm.doctorNotes || adm.dischargeSummary?.doctorNotes || "",
-          } : adm.dischargeSummary,
+          dischargeDate: isDischarged
+            ? editAdmissionForm.dischargeDate || adm.dischargeDate
+            : adm.dischargeDate,
+          dischargeTime: isDischarged
+            ? editAdmissionForm.dischargeTime || adm.dischargeTime
+            : adm.dischargeTime,
+          dischargeSummary: isDischarged
+            ? {
+                conditionAtDischarge:
+                  editAdmissionForm.conditionAtDischarge ||
+                  adm.dischargeSummary?.conditionAtDischarge ||
+                  "Cured / Stable",
+                finalDiagnosis:
+                  editAdmissionForm.finalDiagnosis ||
+                  adm.dischargeSummary?.finalDiagnosis ||
+                  editAdmissionForm.provisionalDiagnosis,
+                treatmentGiven:
+                  editAdmissionForm.treatmentGiven ||
+                  adm.dischargeSummary?.treatmentGiven ||
+                  "",
+                dischargeMeds:
+                  editAdmissionForm.dischargeMeds ||
+                  adm.dischargeSummary?.dischargeMeds ||
+                  "",
+                followupDate:
+                  editAdmissionForm.followupDate ||
+                  adm.dischargeSummary?.followupDate ||
+                  "",
+                doctorNotes:
+                  editAdmissionForm.doctorNotes ||
+                  adm.dischargeSummary?.doctorNotes ||
+                  "",
+              }
+            : adm.dischargeSummary,
         };
       }
       return adm;
@@ -1572,7 +2177,9 @@ export default function IPDManagementPage() {
       if (changed) setActiveAdmission(changed);
     }
     setActiveModal("none");
-    setSuccessToast(`Inpatient details, bed, rates & discharge info updated for ${editAdmissionForm.name}!`);
+    setSuccessToast(
+      `Inpatient details, bed, rates & discharge info updated for ${editAdmissionForm.name}!`,
+    );
     setTimeout(() => setSuccessToast(null), 3500);
   };
 
@@ -1585,7 +2192,10 @@ export default function IPDManagementPage() {
           {
             id: `v_${Date.now()}`,
             date: new Date().toISOString().split("T")[0],
-            time: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+            time: new Date().toLocaleTimeString("en-US", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
             bp: vitalsInput.bp,
             pulse: vitalsInput.pulse,
             temp: vitalsInput.temp,
@@ -1614,7 +2224,10 @@ export default function IPDManagementPage() {
           {
             id: `dn_${Date.now()}`,
             date: new Date().toISOString().split("T")[0],
-            time: new Date().toLocaleTimeString("en-US", { hour: "2-digit", minute: "2-digit" }),
+            time: new Date().toLocaleTimeString("en-US", {
+              hour: "2-digit",
+              minute: "2-digit",
+            }),
             doctor: doctorNoteInput.doctor,
             note: doctorNoteInput.note.trim(),
             plan: doctorNoteInput.plan.trim(),
@@ -1653,7 +2266,13 @@ export default function IPDManagementPage() {
       return adm;
     });
     saveAdmissions(updated);
-    setMedInput({ name: "", dosage: "", route: "Oral", frequency: "BD", timing: "Morning & Night" });
+    setMedInput({
+      name: "",
+      dosage: "",
+      route: "Oral",
+      frequency: "BD",
+      timing: "Morning & Night",
+    });
     if (activeAdmission?.id === admissionId) {
       setActiveAdmission(updated.find((a) => a.id === admissionId) || null);
     }
@@ -1706,7 +2325,12 @@ export default function IPDManagementPage() {
       return adm;
     });
     saveAdmissions(updated);
-    setProcedureInput({ name: "", surgeon: DOCTORS[0].name, cost: 5000, notes: "" });
+    setProcedureInput({
+      name: "",
+      surgeon: DOCTORS[0].name,
+      cost: 5000,
+      notes: "",
+    });
     if (activeAdmission?.id === admissionId) {
       setActiveAdmission(updated.find((a) => a.id === admissionId) || null);
     }
@@ -1739,12 +2363,18 @@ export default function IPDManagementPage() {
   };
 
   // ── CLINICAL SHEET EDIT & DELETE HANDLERS ─────────────────────
-  const handleUpdateVitals = (admissionId: string, vitalsId: string, data: any) => {
+  const handleUpdateVitals = (
+    admissionId: string,
+    vitalsId: string,
+    data: any,
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         return {
           ...adm,
-          vitals: adm.vitals.map((v) => (v.id === vitalsId ? { ...v, ...data } : v)),
+          vitals: adm.vitals.map((v) =>
+            v.id === vitalsId ? { ...v, ...data } : v,
+          ),
         };
       }
       return adm;
@@ -1775,12 +2405,18 @@ export default function IPDManagementPage() {
     showSuccess("Vitals entry deleted");
   };
 
-  const handleUpdateDoctorNote = (admissionId: string, noteId: string, data: any) => {
+  const handleUpdateDoctorNote = (
+    admissionId: string,
+    noteId: string,
+    data: any,
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         return {
           ...adm,
-          doctorNotes: adm.doctorNotes.map((dn) => (dn.id === noteId ? { ...dn, ...data } : dn)),
+          doctorNotes: adm.doctorNotes.map((dn) =>
+            dn.id === noteId ? { ...dn, ...data } : dn,
+          ),
         };
       }
       return adm;
@@ -1811,12 +2447,18 @@ export default function IPDManagementPage() {
     showSuccess("Doctor note deleted");
   };
 
-  const handleUpdateMedication = (admissionId: string, medId: string, data: any) => {
+  const handleUpdateMedication = (
+    admissionId: string,
+    medId: string,
+    data: any,
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         return {
           ...adm,
-          medications: adm.medications.map((m) => (m.id === medId ? { ...m, ...data } : m)),
+          medications: adm.medications.map((m) =>
+            m.id === medId ? { ...m, ...data } : m,
+          ),
         };
       }
       return adm;
@@ -1847,12 +2489,18 @@ export default function IPDManagementPage() {
     showSuccess("Medication removed");
   };
 
-  const handleUpdateClinicalInvestigation = (admissionId: string, invId: string, data: any) => {
+  const handleUpdateClinicalInvestigation = (
+    admissionId: string,
+    invId: string,
+    data: any,
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         return {
           ...adm,
-          investigations: adm.investigations.map((inv) => (inv.id === invId ? { ...inv, ...data } : inv)),
+          investigations: adm.investigations.map((inv) =>
+            inv.id === invId ? { ...inv, ...data } : inv,
+          ),
         };
       }
       return adm;
@@ -1865,7 +2513,10 @@ export default function IPDManagementPage() {
     showSuccess("Investigation updated!");
   };
 
-  const handleDeleteClinicalInvestigation = (admissionId: string, invId: string) => {
+  const handleDeleteClinicalInvestigation = (
+    admissionId: string,
+    invId: string,
+  ) => {
     if (!confirm("Are you sure you want to delete this investigation?")) return;
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
@@ -1883,12 +2534,18 @@ export default function IPDManagementPage() {
     showSuccess("Investigation deleted");
   };
 
-  const handleUpdateClinicalProcedure = (admissionId: string, procId: string, data: any) => {
+  const handleUpdateClinicalProcedure = (
+    admissionId: string,
+    procId: string,
+    data: any,
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         return {
           ...adm,
-          procedures: adm.procedures.map((p) => (p.id === procId ? { ...p, ...data } : p)),
+          procedures: adm.procedures.map((p) =>
+            p.id === procId ? { ...p, ...data } : p,
+          ),
         };
       }
       return adm;
@@ -1901,7 +2558,10 @@ export default function IPDManagementPage() {
     showSuccess("Procedure record updated!");
   };
 
-  const handleDeleteClinicalProcedure = (admissionId: string, procId: string) => {
+  const handleDeleteClinicalProcedure = (
+    admissionId: string,
+    procId: string,
+  ) => {
     if (!confirm("Are you sure you want to remove this procedure?")) return;
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
@@ -1919,12 +2579,18 @@ export default function IPDManagementPage() {
     showSuccess("Procedure removed");
   };
 
-  const handleUpdateNursingNote = (admissionId: string, noteId: string, data: any) => {
+  const handleUpdateNursingNote = (
+    admissionId: string,
+    noteId: string,
+    data: any,
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         return {
           ...adm,
-          nursingNotes: adm.nursingNotes.map((nn) => (nn.id === noteId ? { ...nn, ...data } : nn)),
+          nursingNotes: adm.nursingNotes.map((nn) =>
+            nn.id === noteId ? { ...nn, ...data } : nn,
+          ),
         };
       }
       return adm;
@@ -1960,9 +2626,14 @@ export default function IPDManagementPage() {
       if (adm.id === admissionId) {
         return {
           ...adm,
-          provisionalDiagnosis: editAdmissionInfoForm.provisionalDiagnosis.trim() || adm.provisionalDiagnosis,
-          reasonForAdmission: editAdmissionInfoForm.reasonForAdmission.trim() || adm.reasonForAdmission,
-          consultantDoctor: editAdmissionInfoForm.consultantDoctor || adm.consultantDoctor,
+          provisionalDiagnosis:
+            editAdmissionInfoForm.provisionalDiagnosis.trim() ||
+            adm.provisionalDiagnosis,
+          reasonForAdmission:
+            editAdmissionInfoForm.reasonForAdmission.trim() ||
+            adm.reasonForAdmission,
+          consultantDoctor:
+            editAdmissionInfoForm.consultantDoctor || adm.consultantDoctor,
           ward: editAdmissionInfoForm.ward || adm.ward,
           bedNumber: editAdmissionInfoForm.bedNumber || adm.bedNumber,
         };
@@ -2011,12 +2682,17 @@ export default function IPDManagementPage() {
       });
       setActiveModal("printReceipt");
     }
-    setAdvanceInput({ amount: 5000, mode: "Cash", notes: "Interim Stay Advance" });
+    setAdvanceInput({
+      amount: 5000,
+      mode: "Cash",
+      notes: "Interim Stay Advance",
+    });
   };
 
   // Add Custom Charge
   const handleAddCustomCharge = (admissionId: string) => {
-    if (!chargeInput.description.trim() || Number(chargeInput.amount) < 0) return;
+    if (!chargeInput.description.trim() || Number(chargeInput.amount) < 0)
+      return;
     const newCharge = {
       id: `cc_${Date.now()}`,
       description: chargeInput.description.trim(),
@@ -2035,7 +2711,11 @@ export default function IPDManagementPage() {
       return adm;
     });
     saveAdmissions(updated);
-    setChargeInput({ description: "", amount: 1000, category: "Procedure / Nursing" });
+    setChargeInput({
+      description: "",
+      amount: 1000,
+      category: "Procedure / Nursing",
+    });
     if (activeAdmission?.id === admissionId) {
       setActiveAdmission(updated.find((a) => a.id === admissionId) || null);
     }
@@ -2072,13 +2752,21 @@ export default function IPDManagementPage() {
     const updatedAdm = updated.find((a) => a.id === admissionId);
     saveAdmissions(updated, updatedAdm);
     if (updatedAdm) setActiveAdmission(updatedAdm);
-    setDischargeChargeInput({ name: "", category: "Procedure", unitPrice: "", quantity: 1 });
+    setDischargeChargeInput({
+      name: "",
+      category: "Procedure",
+      unitPrice: "",
+      quantity: 1,
+    });
     triggerAutoSaved();
     setSuccessToast(`Added "${name}" (₹${total}) to patient charges.`);
   };
 
   // Quick 1-click apply suggestion preset (Like OPD Billing)
-  const handleQuickAddPreset = (admissionId: string, preset: { name: string; category: any; price: number }) => {
+  const handleQuickAddPreset = (
+    admissionId: string,
+    preset: { name: string; category: any; price: number },
+  ) => {
     const newCharge = {
       id: `cc_${Date.now()}`,
       description: preset.name,
@@ -2107,13 +2795,24 @@ export default function IPDManagementPage() {
   };
 
   // Inline update custom charge inside table (Like OPD Billing)
-  const handleUpdateCustomChargeInDischarge = (admissionId: string, chargeId: string, newDescription: string, newAmount: number) => {
+  const handleUpdateCustomChargeInDischarge = (
+    admissionId: string,
+    chargeId: string,
+    newDescription: string,
+    newAmount: number,
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         return {
           ...adm,
           customCharges: (adm.customCharges || []).map((c) =>
-            c.id === chargeId ? { ...c, description: newDescription, amount: Math.max(0, newAmount) } : c
+            c.id === chargeId
+              ? {
+                  ...c,
+                  description: newDescription,
+                  amount: Math.max(0, newAmount),
+                }
+              : c,
           ),
         };
       }
@@ -2126,7 +2825,10 @@ export default function IPDManagementPage() {
   };
 
   // Auto-save discount & settlement update (Like OPD Billing)
-  const handleDischargeDiscountChange = (admissionId: string, newDiscount: number) => {
+  const handleDischargeDiscountChange = (
+    admissionId: string,
+    newDiscount: number,
+  ) => {
     setDischargeForm((prev) => ({ ...prev, discount: newDiscount }));
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
@@ -2135,16 +2837,16 @@ export default function IPDManagementPage() {
           finalSettlement: adm.finalSettlement
             ? { ...adm.finalSettlement, discount: newDiscount }
             : {
-              billNumber: "",
-              date: new Date().toISOString().split("T")[0],
-              grossTotal: 0,
-              discount: newDiscount,
-              netTotal: 0,
-              advanceAdjusted: 0,
-              balancePaid: 0,
-              paymentMode: dischargeForm.finalPaymentMode || "Cash",
-              status: "PARTIAL" as const,
-            },
+                billNumber: "",
+                date: new Date().toISOString().split("T")[0],
+                grossTotal: 0,
+                discount: newDiscount,
+                netTotal: 0,
+                advanceAdjusted: 0,
+                balancePaid: 0,
+                paymentMode: dischargeForm.finalPaymentMode || "Cash",
+                status: "PARTIAL" as const,
+              },
         };
       }
       return adm;
@@ -2156,18 +2858,26 @@ export default function IPDManagementPage() {
   };
 
   // Remove Charge inside Discharge & Settle Modal
-  const handleDeleteChargeInDischarge = (admissionId: string, chargeId: string, type: "custom" | "inv" | "proc") => {
+  const handleDeleteChargeInDischarge = (
+    admissionId: string,
+    chargeId: string,
+    type: "custom" | "inv" | "proc",
+  ) => {
     const updated = admissions.map((adm) => {
       if (adm.id === admissionId) {
         if (type === "custom") {
           return {
             ...adm,
-            customCharges: (adm.customCharges || []).filter((c) => c.id !== chargeId),
+            customCharges: (adm.customCharges || []).filter(
+              (c) => c.id !== chargeId,
+            ),
           };
         } else if (type === "inv") {
           return {
             ...adm,
-            investigations: (adm.investigations || []).filter((i) => i.id !== chargeId),
+            investigations: (adm.investigations || []).filter(
+              (i) => i.id !== chargeId,
+            ),
           };
         } else if (type === "proc") {
           return {
@@ -2194,15 +2904,23 @@ export default function IPDManagementPage() {
     const effectiveAdm: IPDAdmission = {
       ...adm,
       admissionDate: dischargeForm.admissionDate || adm.admissionDate,
-      admissionTime: dischargeForm.admissionTime !== undefined ? dischargeForm.admissionTime : (adm.admissionTime || ""),
+      admissionTime:
+        dischargeForm.admissionTime !== undefined
+          ? dischargeForm.admissionTime
+          : adm.admissionTime || "",
     };
 
-    const billing = calculateRunningBill(effectiveAdm, dischargeForm.dischargeDate);
+    const billing = calculateRunningBill(
+      effectiveAdm,
+      dischargeForm.dischargeDate,
+    );
     const discount = Number(dischargeForm.discount) || 0;
     const netTotal = Math.max(0, billing.grossTotal - discount);
     const finalBalance = netTotal - billing.totalAdvances;
 
-    const finalBillNumber = adm.finalSettlement?.billNumber || `GNH-IPD-${Date.now().toString().slice(-5)}`;
+    const finalBillNumber =
+      adm.finalSettlement?.billNumber ||
+      `GNH-IPD-${Date.now().toString().slice(-5)}`;
 
     const updated = admissions.map((item) => {
       if (item.id === admissionId) {
@@ -2215,9 +2933,14 @@ export default function IPDManagementPage() {
           dischargeTime: dischargeForm.dischargeTime,
           dischargeSummary: {
             conditionAtDischarge: dischargeForm.conditionAtDischarge,
-            finalDiagnosis: dischargeForm.finalDiagnosis.trim() || item.provisionalDiagnosis,
-            treatmentGiven: dischargeForm.treatmentGiven.trim() || `Inpatient care for ${billing.days} days in ${item.ward}.`,
-            dischargeMeds: dischargeForm.dischargeMeds.trim() || "Continue prescribed oral medications for 5 days.",
+            finalDiagnosis:
+              dischargeForm.finalDiagnosis.trim() || item.provisionalDiagnosis,
+            treatmentGiven:
+              dischargeForm.treatmentGiven.trim() ||
+              `Inpatient care for ${billing.days} days in ${item.ward}.`,
+            dischargeMeds:
+              dischargeForm.dischargeMeds.trim() ||
+              "Continue prescribed oral medications for 5 days.",
             followupDate: dischargeForm.followupDate,
             doctorNotes: dischargeForm.doctorNotes.trim(),
           },
@@ -2230,7 +2953,9 @@ export default function IPDManagementPage() {
             advanceAdjusted: billing.totalAdvances,
             balancePaid: finalBalance,
             paymentMode: dischargeForm.finalPaymentMode,
-            status: (finalBalance <= 0 ? "PAID" : "PARTIAL") as "PAID" | "PARTIAL",
+            status: (finalBalance <= 0 ? "PAID" : "PARTIAL") as
+              | "PAID"
+              | "PARTIAL",
           },
         };
       }
@@ -2242,9 +2967,13 @@ export default function IPDManagementPage() {
     setActiveAdmission(dischargedAdm || null);
     setActiveModal("printDischarge");
     if (adm.status === "Discharged") {
-      setSuccessToast(`Discharge details and settlement updated for ${adm.name}! All changes saved to DB.`);
+      setSuccessToast(
+        `Discharge details and settlement updated for ${adm.name}! All changes saved to DB.`,
+      );
     } else {
-      setSuccessToast(`Patient ${adm.name} discharged successfully! Bed ${adm.bedNumber} is now released and vacant.`);
+      setSuccessToast(
+        `Patient ${adm.name} discharged successfully! Bed ${adm.bedNumber} is now released and vacant.`,
+      );
     }
   };
 
@@ -2254,16 +2983,27 @@ export default function IPDManagementPage() {
       const effectiveAdmission: IPDAdmission = {
         ...admission,
         admissionDate: dischargeForm.admissionDate || admission.admissionDate,
-        admissionTime: dischargeForm.admissionTime !== undefined ? dischargeForm.admissionTime : (admission.admissionTime || ""),
+        admissionTime:
+          dischargeForm.admissionTime !== undefined
+            ? dischargeForm.admissionTime
+            : admission.admissionTime || "",
       };
 
-      const billing = calculateRunningBill(effectiveAdmission, dischargeForm.dischargeDate);
-      const discount = Number(dischargeForm.discount) || (effectiveAdmission.finalSettlement?.discount || 0);
+      const billing = calculateRunningBill(
+        effectiveAdmission,
+        dischargeForm.dischargeDate,
+      );
+      const discount =
+        Number(dischargeForm.discount) ||
+        effectiveAdmission.finalSettlement?.discount ||
+        0;
       const netTotal = Math.max(0, billing.grossTotal - discount);
       const finalBalance = Math.max(0, netTotal - billing.totalAdvances);
 
-      const dischDateStr = `${dischargeForm.dischargeDate || effectiveAdmission.dischargeDate || new Date().toISOString().split("T")[0]} ${dischargeForm.dischargeTime || effectiveAdmission.dischargeTime || ""}`.trim();
-      const admitDateStr = `${effectiveAdmission.admissionDate} ${effectiveAdmission.admissionTime || ""}`.trim();
+      const dischDateStr =
+        `${dischargeForm.dischargeDate || effectiveAdmission.dischargeDate || new Date().toISOString().split("T")[0]} ${dischargeForm.dischargeTime || effectiveAdmission.dischargeTime || ""}`.trim();
+      const admitDateStr =
+        `${effectiveAdmission.admissionDate} ${effectiveAdmission.admissionTime || ""}`.trim();
       const wardStr = `${admission.ward} ${admission.bedNumber}`.trim();
 
       const billItems: any[] = [];
@@ -2274,7 +3014,9 @@ export default function IPDManagementPage() {
           id: itemIdx++,
           description: `Bed Charges ( ${admission.ward} ${admission.bedNumber} )`,
           quantity: billing.days,
-          unit_price: Math.round(billing.bedCharges / Math.max(1, billing.days)),
+          unit_price: Math.round(
+            billing.bedCharges / Math.max(1, billing.days),
+          ),
           total: billing.bedCharges,
           item_type: "procedure",
         });
@@ -2285,7 +3027,9 @@ export default function IPDManagementPage() {
           id: itemIdx++,
           description: `Nursing Charges ( ${admission.ward} ${admission.bedNumber} )`,
           quantity: billing.days,
-          unit_price: Math.round(billing.nursingCharges / Math.max(1, billing.days)),
+          unit_price: Math.round(
+            billing.nursingCharges / Math.max(1, billing.days),
+          ),
           total: billing.nursingCharges,
           item_type: "procedure",
         });
@@ -2296,7 +3040,9 @@ export default function IPDManagementPage() {
           id: itemIdx++,
           description: `Consultant Charges ( ${admission.consultantDoctor} )`,
           quantity: billing.doctorVisitsCount,
-          unit_price: Math.round(billing.doctorCharges / Math.max(1, billing.doctorVisitsCount)),
+          unit_price: Math.round(
+            billing.doctorCharges / Math.max(1, billing.doctorVisitsCount),
+          ),
           total: billing.doctorCharges,
           item_type: "consultation",
         });
@@ -2356,7 +3102,10 @@ export default function IPDManagementPage() {
       };
 
       const savedBill = admission.finalSettlement?.billId
-        ? await updateBill(String(admission.finalSettlement.billId), billPayload)
+        ? await updateBill(
+            String(admission.finalSettlement.billId),
+            billPayload,
+          )
         : await createBill(billPayload);
       const activeBillId = savedBill?.id || (savedBill as any)?._id;
 
@@ -2370,7 +3119,9 @@ export default function IPDManagementPage() {
             dischargeDate: dischargeForm.dischargeDate || item.dischargeDate,
             dischargeTime: dischargeForm.dischargeTime || item.dischargeTime,
             finalSettlement: {
-              billNumber: savedBill?.bill_number || `GNH-IPD-${Date.now().toString().slice(-5)}`,
+              billNumber:
+                savedBill?.bill_number ||
+                `GNH-IPD-${Date.now().toString().slice(-5)}`,
               billId: String(activeBillId || ""),
               date: new Date().toISOString().split("T")[0],
               grossTotal: billing.grossTotal,
@@ -2412,12 +3163,24 @@ export default function IPDManagementPage() {
       });
 
       // If there is a final settlement payment at discharge
-      const settlementMode = dischargeForm.finalPaymentMode || admission.finalSettlement?.paymentMode || "Cash";
-      const settlementPaid = finalBalance > 0 ? finalBalance : (admission.finalSettlement?.balancePaid || 0);
+      const settlementMode =
+        dischargeForm.finalPaymentMode ||
+        admission.finalSettlement?.paymentMode ||
+        "Cash";
+      const settlementPaid =
+        finalBalance > 0
+          ? finalBalance
+          : admission.finalSettlement?.balancePaid || 0;
       if (settlementPaid > 0) {
         receiptsList.push({
-          receipt_number: savedBill?.bill_number || admission.finalSettlement?.billNumber || "Final Settlement",
-          payment_date: dischargeForm.dischargeDate || admission.dischargeDate || new Date().toISOString().split("T")[0],
+          receipt_number:
+            savedBill?.bill_number ||
+            admission.finalSettlement?.billNumber ||
+            "Final Settlement",
+          payment_date:
+            dischargeForm.dischargeDate ||
+            admission.dischargeDate ||
+            new Date().toISOString().split("T")[0],
           amount: settlementPaid,
           payment_method: settlementMode,
           notes: "Discharge Settlement",
@@ -2433,20 +3196,38 @@ export default function IPDManagementPage() {
             transactions: receiptsList,
           });
         } catch (e: any) {
-          if (!String(e?.message || e).includes("correction reason is required")) throw e;
-          const reason = window.prompt("A receipt has changed. Enter the reason for this correction:");
-          if (!reason?.trim()) throw new Error("Receipt correction cancelled; payment history was not changed.");
-          await recordBillTransactionsMutation({ bill_id: String(activeBillId), patient_id: admission.patientId || "WALKIN", transactions: receiptsList, correction_reason: reason.trim() });
+          if (
+            !String(e?.message || e).includes("correction reason is required")
+          )
+            throw e;
+          const reason = window.prompt(
+            "A receipt has changed. Enter the reason for this correction:",
+          );
+          if (!reason?.trim())
+            throw new Error(
+              "Receipt correction cancelled; payment history was not changed.",
+            );
+          await recordBillTransactionsMutation({
+            bill_id: String(activeBillId),
+            patient_id: admission.patientId || "WALKIN",
+            transactions: receiptsList,
+            correction_reason: reason.trim(),
+          });
         }
       }
 
       // Calculate total paid across all advances and settlement
-      const totalPaidAmount = receiptsList.reduce((acc, r) => acc + (Number(r.amount) || 0), 0);
+      const totalPaidAmount = receiptsList.reduce(
+        (acc, r) => acc + (Number(r.amount) || 0),
+        0,
+      );
       const remainingBalance = Math.max(0, netTotal - totalPaidAmount);
 
       // Directly open print window for the final bill in A4 matching hospital format
       if (activeBillId && typeof window !== "undefined") {
-        const isGynoDoc = /swati|shillpa|shilpa|gyn/i.test(admission.consultantDoctor || "");
+        const isGynoDoc = /swati|shillpa|shilpa|gyn/i.test(
+          admission.consultantDoctor || "",
+        );
         const queryParams = new URLSearchParams({
           billId: String(activeBillId),
           type: "ipd",
@@ -2471,7 +3252,9 @@ export default function IPDManagementPage() {
         });
         window.open(`/print-bill?${queryParams.toString()}`, "_blank");
       }
-      setSuccessToast("Final IPD Bill generated, saved to database, and sent to printer!");
+      setSuccessToast(
+        "Final IPD Bill generated, saved to database, and sent to printer!",
+      );
     } catch (err: any) {
       console.error("Failed to generate final bill:", err);
       alert("Error generating final bill: " + (err.message || "Unknown error"));
@@ -2483,8 +3266,13 @@ export default function IPDManagementPage() {
     return admissions
       .filter((a) => a.status === "Admitted")
       .filter((a) => {
-        if (selectedWardFilter !== "All" && a.ward !== selectedWardFilter) return false;
-        if (selectedDoctorFilter !== "All" && a.consultantDoctor !== selectedDoctorFilter) return false;
+        if (selectedWardFilter !== "All" && a.ward !== selectedWardFilter)
+          return false;
+        if (
+          selectedDoctorFilter !== "All" &&
+          a.consultantDoctor !== selectedDoctorFilter
+        )
+          return false;
         if (searchQuery.trim()) {
           const q = searchQuery.toLowerCase();
           return (
@@ -2513,7 +3301,9 @@ export default function IPDManagementPage() {
             a.bedNumber.toLowerCase().includes(q) ||
             a.ward.toLowerCase().includes(q) ||
             a.consultantDoctor.toLowerCase().includes(q) ||
-            (a.dischargeSummary?.finalDiagnosis || "").toLowerCase().includes(q) ||
+            (a.dischargeSummary?.finalDiagnosis || "")
+              .toLowerCase()
+              .includes(q) ||
             (a.provisionalDiagnosis || "").toLowerCase().includes(q)
           );
         }
@@ -2523,10 +3313,14 @@ export default function IPDManagementPage() {
 
   // Total summary statistics
   const stats = useMemo(() => {
-    const admittedCount = admissions.filter((a) => a.status === "Admitted").length;
+    const admittedCount = admissions.filter(
+      (a) => a.status === "Admitted",
+    ).length;
     const totalBeds = wardBedConfig.reduce((sum, w) => sum + w.beds.length, 0);
     const availableBeds = Math.max(0, totalBeds - admittedCount);
-    const dischargedCount = admissions.filter((a) => a.status === "Discharged").length;
+    const dischargedCount = admissions.filter(
+      (a) => a.status === "Discharged",
+    ).length;
 
     let totalActiveRevenue = 0;
     let totalAdvances = 0;
@@ -2546,7 +3340,8 @@ export default function IPDManagementPage() {
       dischargedCount,
       totalActiveRevenue,
       totalAdvances,
-      occupancyPercent: totalBeds > 0 ? Math.round((admittedCount / totalBeds) * 100) : 0,
+      occupancyPercent:
+        totalBeds > 0 ? Math.round((admittedCount / totalBeds) * 100) : 0,
     };
   }, [admissions, wardBedConfig]);
 
@@ -2597,8 +3392,14 @@ export default function IPDManagementPage() {
           onOpenPatientReceipt={(adm) => handleOpenPatientReceipt(adm)}
           onOpenEditAdmission={(adm) => handleOpenEditAdmission(adm)}
           onOpenDischarge={(adm) => {
-            const targetId = adm.id || (adm as any).admission_id || (adm as any)._id || adm.ipdNumber;
-            router.push(`/admin/ipd/discharge?id=${encodeURIComponent(targetId)}`);
+            const targetId =
+              adm.id ||
+              (adm as any).admission_id ||
+              (adm as any)._id ||
+              adm.ipdNumber;
+            router.push(
+              `/admin/ipd/discharge?id=${encodeURIComponent(targetId)}`,
+            );
           }}
           onOpenPrintTicket={(adm) => {
             setActiveAdmission(adm);
@@ -2606,7 +3407,9 @@ export default function IPDManagementPage() {
           }}
           onOpenTransferBed={(adm) => {
             const firstVacantBed =
-              wardBedConfig.find((w) => w.ward === adm.ward)?.beds.find((b) => !occupiedBeds.has(b)) || "";
+              wardBedConfig
+                .find((w) => w.ward === adm.ward)
+                ?.beds.find((b) => !occupiedBeds.has(b)) || "";
             setTransferModal({
               isOpen: true,
               admission: adm,
@@ -2636,7 +3439,9 @@ export default function IPDManagementPage() {
           handlePhoneLookup={handlePhoneLookup}
           handleSelectOpdPatient={handleSelectOpdPatient}
           handleCreateAdmission={handleCreateAdmission}
+          onOpenOpdPicker={() => setShowOpdModal(true)}
           submittingAdmission={submittingAdmission}
+          onOpenBedConfig={() => setShowBedConfigModal(true)}
           onCancel={() => setActiveTab("dashboard")}
         />
       )}
@@ -2649,8 +3454,14 @@ export default function IPDManagementPage() {
           setSearchQuery={setSearchQuery}
           onOpenEditAdmission={(adm) => handleOpenEditAdmission(adm)}
           onOpenDischargeModal={(adm) => {
-            const targetId = adm.id || (adm as any).admission_id || (adm as any)._id || adm.ipdNumber;
-            router.push(`/admin/ipd/discharge?id=${encodeURIComponent(targetId)}`);
+            const targetId =
+              adm.id ||
+              (adm as any).admission_id ||
+              (adm as any)._id ||
+              adm.ipdNumber;
+            router.push(
+              `/admin/ipd/discharge?id=${encodeURIComponent(targetId)}`,
+            );
           }}
           onGenerateFinalBill={(adm) => handleGenerateFinalBill(adm)}
           onOpenPatientReceipt={(adm) => handleOpenPatientReceipt(adm)}
@@ -2672,6 +3483,7 @@ export default function IPDManagementPage() {
         setEditAdmissionForm={setEditAdmissionForm}
         wardBedConfig={wardBedConfig}
         occupiedBeds={occupiedBeds}
+        onOpenBedConfig={() => setShowBedConfigModal(true)}
         onSave={handleSaveEditAdmission}
       />
 
@@ -2773,7 +3585,9 @@ export default function IPDManagementPage() {
             setPrintReceiptData({ patient: adm, advance: adv });
             setActiveModal("printReceipt");
           }}
-          onOpenEditPaymentReceipt={(adm, adv) => handleOpenEditPaymentReceipt(adm, adv)}
+          onOpenEditPaymentReceipt={(adm, adv) =>
+            handleOpenEditPaymentReceipt(adm, adv)
+          }
           onDeleteAdvance={handleDeleteAdvance}
           advanceInput={advanceInput}
           setAdvanceInput={setAdvanceInput}
@@ -2933,7 +3747,9 @@ export default function IPDManagementPage() {
         setNewBedForm={setNewBedForm}
         onUpdateWardRate={handleUpdateWardRate}
         onAddBed={handleAddBed}
+        onAddWard={handleAddWard}
         onDeleteBed={handleDeleteBed}
+        onDeleteWard={handleDeleteWard}
         onResetBedConfig={handleResetBedConfig}
       />
     </div>

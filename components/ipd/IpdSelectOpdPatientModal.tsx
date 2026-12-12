@@ -1,18 +1,26 @@
 "use client";
 
-import React from "react";
-import { Users, X, Calendar, Search, UserPlus } from "lucide-react";
+import { CalendarDays, Search, UserRound, X } from "lucide-react";
 
 interface IpdSelectOpdPatientModalProps {
   isOpen: boolean;
   onClose: () => void;
   opdPatients: any[];
   selectedOpdDate: string;
-  setSelectedOpdDate: (d: string) => void;
+  setSelectedOpdDate: (date: string) => void;
   opdSearchQuery: string;
-  setOpdSearchQuery: (q: string) => void;
-  onSelectOpdPatient: (pt: any) => void;
+  setOpdSearchQuery: (query: string) => void;
+  onSelectOpdPatient: (patient: any) => void;
 }
+
+const localDate = (offset = 0) => {
+  const date = new Date();
+  date.setDate(date.getDate() + offset);
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+};
+
+const titleCase = (value: string) =>
+  value.replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase());
 
 export default function IpdSelectOpdPatientModal({
   isOpen,
@@ -26,182 +34,153 @@ export default function IpdSelectOpdPatientModal({
 }: IpdSelectOpdPatientModalProps) {
   if (!isOpen) return null;
 
-  const filtered = opdPatients.filter((item) => {
-    const regDate = item.registeredAt ? item.registeredAt.slice(0, 10) : "";
-    const matchesDate = !selectedOpdDate || regDate === selectedOpdDate;
-    const q = opdSearchQuery.toLowerCase().trim();
-    const matchesQuery =
-      !q ||
-      item.name?.toLowerCase().includes(q) ||
-      item.phone?.includes(q) ||
-      item.uhid?.toLowerCase().includes(q) ||
-      item.token?.includes(q) ||
-      item.doctor?.toLowerCase().includes(q);
-    return matchesDate && matchesQuery;
+  const query = opdSearchQuery.trim().toLowerCase();
+  const filtered = opdPatients.filter((patient) => {
+    const registeredDate = patient.registeredAt?.slice(0, 10) || "";
+    if (selectedOpdDate && registeredDate !== selectedOpdDate) return false;
+    if (!query) return true;
+    return [
+      patient.name,
+      patient.phone,
+      patient.uhid,
+      patient.token,
+      patient.doctor,
+    ].some((value) =>
+      String(value || "")
+        .toLowerCase()
+        .includes(query),
+    );
   });
 
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[92vh] flex flex-col shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-        {/* Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-emerald-50/60 rounded-t-2xl">
-          <div className="flex items-center gap-2">
-            <span className="p-2 bg-emerald-100 text-emerald-800 rounded-xl">
-              <Users className="w-5 h-5" />
-            </span>
-            <div>
-              <h2 className="text-lg font-black text-slate-900">Select Patient from OPD by Date</h2>
-              <p className="text-xs text-slate-600">
-                Lookup OPD registry by visit date. Selecting an OPD patient pre-fills their UHID, demographics & vitals
-                for IPD admission.
-              </p>
-            </div>
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-6">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="opd-picker-title"
+        className="flex max-h-[92vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-6">
+          <div>
+            <h2
+              id="opd-picker-title"
+              className="text-xl font-bold text-slate-950"
+            >
+              Choose an OPD patient
+            </h2>
+            <p className="mt-1 text-sm text-slate-500">
+              Selecting a patient fills their details in the admission form.
+            </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="p-2 text-slate-400 hover:text-slate-700 rounded-full hover:bg-slate-200 transition cursor-pointer"
+            aria-label="Close OPD patient picker"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
-            <X className="w-5 h-5" />
+            <X size={20} />
           </button>
-        </div>
+        </header>
 
-        {/* Filter Bar */}
-        <div className="p-4 border-b border-slate-100 bg-slate-50/50 flex flex-wrap items-center justify-between gap-3 text-xs">
-          <div className="flex items-center gap-2">
-            <label className="font-bold text-slate-700 flex items-center gap-1">
-              <Calendar className="w-3.5 h-3.5 text-slate-500" />
-              Visit Date:
+        <div className="space-y-3 border-b border-slate-200 bg-slate-50/70 px-5 py-4 sm:px-6">
+          <div className="flex flex-wrap items-center gap-2">
+            <label className="relative min-w-44 flex-1 sm:flex-none">
+              <CalendarDays
+                size={17}
+                className="pointer-events-none absolute left-3 top-3 text-slate-400"
+              />
+              <span className="sr-only">OPD visit date</span>
+              <input
+                type="date"
+                value={selectedOpdDate}
+                onChange={(event) => setSelectedOpdDate(event.target.value)}
+                className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm focus:border-emerald-700 focus:outline-none"
+              />
             </label>
-            <input
-              type="date"
-              value={selectedOpdDate}
-              onChange={(e) => setSelectedOpdDate(e.target.value)}
-              className="px-2.5 py-1.5 border border-slate-300 rounded-lg bg-white font-medium focus:outline-none"
-            />
-            <button
-              type="button"
-              onClick={() => setSelectedOpdDate(new Date().toISOString().split("T")[0])}
-              className={`px-2.5 py-1 font-bold rounded-lg border transition cursor-pointer ${
-                selectedOpdDate === new Date().toISOString().split("T")[0]
-                  ? "bg-emerald-600 text-white border-emerald-600"
-                  : "bg-white text-slate-700 border-slate-300 hover:bg-slate-100"
-              }`}
-            >
-              Today
-            </button>
-            <button
-              type="button"
-              onClick={() =>
-                setSelectedOpdDate(new Date(Date.now() - 24 * 60 * 60 * 1000).toISOString().split("T")[0])
-              }
-              className="px-2.5 py-1 font-semibold bg-white text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-100 transition cursor-pointer"
-            >
-              Yesterday
-            </button>
-            <button
-              type="button"
-              onClick={() => setSelectedOpdDate("")}
-              className="px-2.5 py-1 font-semibold bg-white text-slate-700 border border-slate-300 rounded-lg hover:bg-slate-100 transition cursor-pointer"
-            >
-              All Dates
-            </button>
+            {[
+              { label: "Today", date: localDate() },
+              { label: "Yesterday", date: localDate(-1) },
+              { label: "All dates", date: "" },
+            ].map((option) => (
+              <button
+                key={option.label}
+                type="button"
+                onClick={() => setSelectedOpdDate(option.date)}
+                className={`h-11 rounded-lg border px-3 text-sm font-semibold ${selectedOpdDate === option.date ? "border-emerald-700 bg-emerald-700 text-white" : "border-slate-300 bg-white text-slate-700 hover:bg-slate-100"}`}
+              >
+                {option.label}
+              </button>
+            ))}
           </div>
-
-          <div className="relative flex-1 max-w-xs">
-            <Search className="w-3.5 h-3.5 text-slate-400 absolute left-3 top-2.5" />
+          <label className="relative block">
+            <Search
+              size={18}
+              className="pointer-events-none absolute left-3 top-3 text-slate-400"
+            />
+            <span className="sr-only">Search OPD patients</span>
             <input
-              type="text"
               value={opdSearchQuery}
-              onChange={(e) => setOpdSearchQuery(e.target.value)}
-              placeholder="Search OPD patient name, phone, token..."
-              className="w-full pl-8 pr-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white focus:outline-none"
+              onChange={(event) => setOpdSearchQuery(event.target.value)}
+              placeholder="Search name, phone, UHID or token"
+              className="h-11 w-full rounded-lg border border-slate-300 bg-white pl-10 pr-3 text-sm focus:border-emerald-700 focus:outline-none"
             />
-          </div>
+          </label>
         </div>
 
-        {/* List */}
-        <div className="p-5 overflow-y-auto flex-1">
+        <div className="min-h-0 flex-1 overflow-y-auto px-5 py-4 sm:px-6">
+          <p className="mb-3 text-xs font-semibold uppercase tracking-wide text-slate-500">
+            {filtered.length} patient{filtered.length === 1 ? "" : "s"}
+          </p>
           {filtered.length === 0 ? (
-            <div className="p-8 text-center text-slate-500 space-y-2">
-              <Users className="w-10 h-10 text-slate-300 mx-auto" />
-              <p className="font-semibold text-sm">No OPD patients found for {selectedOpdDate || "selected criteria"}</p>
-              <p className="text-xs text-slate-400">Change date filter above or register a new patient in OPD first.</p>
+            <div className="rounded-xl border border-dashed border-slate-300 px-6 py-12 text-center">
+              <UserRound size={28} className="mx-auto text-slate-400" />
+              <p className="mt-3 font-semibold text-slate-800">
+                No patients found
+              </p>
+              <p className="mt-1 text-sm text-slate-500">
+                Try another date or search term.
+              </p>
             </div>
           ) : (
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
-              {filtered.map((pt) => (
+            <div className="divide-y divide-slate-200 rounded-xl border border-slate-200">
+              {filtered.map((patient) => (
                 <div
-                  key={pt.id}
-                  className="p-4 border border-slate-200 rounded-xl hover:border-emerald-400 bg-white transition hover:shadow-md flex flex-col justify-between gap-3"
+                  key={patient.id}
+                  className="flex flex-wrap items-center gap-3 px-4 py-3 hover:bg-slate-50 sm:flex-nowrap"
                 >
-                  <div>
-                    <div className="flex items-center justify-between mb-1.5">
-                      <span className="font-mono text-xs font-bold px-2 py-0.5 rounded bg-slate-100 text-slate-800">
-                        Token #{pt.token} • {pt.uhid || "GNH..."}
-                      </span>
-                      <span className="text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-100 text-emerald-800">
-                        {pt.registeredAt ? pt.registeredAt.slice(0, 10) : "OPD"}
-                      </span>
-                    </div>
-
-                    <h3 className="font-black text-slate-900 text-sm">{pt.name}</h3>
-                    <p className="text-xs text-slate-500 font-medium">
-                      {pt.age}y • {pt.sex} • 📞 {pt.phone}
+                  <span className="flex size-10 shrink-0 items-center justify-center rounded-full bg-emerald-50 text-emerald-700">
+                    <UserRound size={19} />
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <p className="font-semibold text-slate-950">
+                      {titleCase(String(patient.name || "Unknown patient"))}
                     </p>
-                    <p className="text-xs text-slate-700 mt-1">
-                      <strong>Doctor:</strong> {pt.doctor || "General OPD"} ({pt.department || "General"})
+                    <p className="mt-0.5 text-xs text-slate-500">
+                      {patient.age ? `${patient.age} yrs · ` : ""}
+                      {patient.sex || ""}
+                      {patient.phone ? ` · ${patient.phone}` : ""}
                     </p>
-
-                    {pt.vitals?.bp && (
-                      <div className="mt-2 p-2 bg-emerald-50/60 rounded-lg text-[11px] text-emerald-900 flex flex-wrap gap-2">
-                        <span>
-                          <strong>BP:</strong> {pt.vitals.bp}
-                        </span>
-                        <span>
-                          <strong>Pulse:</strong> {pt.vitals.pulse || "—"}
-                        </span>
-                        <span>
-                          <strong>Temp:</strong> {pt.vitals.temperature || "98.6"}°F
-                        </span>
-                        <span>
-                          <strong>SpO₂:</strong> {pt.vitals.spo2 || "—"}%
-                        </span>
-                        {pt.vitals.weight && (
-                          <span>
-                            <strong>Wt:</strong> {pt.vitals.weight}kg
-                          </span>
-                        )}
-                      </div>
-                    )}
+                    <p className="mt-1 text-xs text-slate-600">
+                      {patient.uhid || "No UHID"} · Token {patient.token || "—"}{" "}
+                      · {patient.doctor || "General OPD"}
+                      {patient.registeredAt
+                        ? ` · ${patient.registeredAt.slice(0, 10)}`
+                        : ""}
+                    </p>
                   </div>
-
                   <button
                     type="button"
-                    onClick={() => onSelectOpdPatient(pt)}
-                    className="w-full py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow flex items-center justify-center gap-1.5 transition cursor-pointer"
+                    onClick={() => onSelectOpdPatient(patient)}
+                    className="min-h-10 w-full rounded-lg bg-emerald-700 px-4 text-sm font-semibold text-white hover:bg-emerald-800 sm:w-auto"
                   >
-                    <UserPlus className="w-4 h-4" />
-                    Select & Admit to IPD →
+                    Select patient
                   </button>
                 </div>
               ))}
             </div>
           )}
         </div>
-
-        {/* Footer */}
-        <div className="p-4 bg-slate-50 border-t border-slate-200 flex justify-end">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-semibold cursor-pointer"
-          >
-            Close
-          </button>
-        </div>
       </div>
     </div>
   );
 }
-

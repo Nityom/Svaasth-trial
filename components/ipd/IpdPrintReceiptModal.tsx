@@ -1,340 +1,80 @@
 "use client";
 
-import React from "react";
-import { Receipt, Pencil, Printer } from "lucide-react";
-import { IPDAdmission, calculateRunningBill, numberToWordsINR } from "./types";
+import { Pencil, Plus, Printer, ReceiptText, X } from "lucide-react";
+import { IPDAdmission, numberToWordsINR } from "./types";
 
 interface IpdPrintReceiptModalProps {
-  data: {
-    patient: IPDAdmission;
-    advance: any;
-  };
+  data: { patient: IPDAdmission; advance: any };
   setData: (data: { patient: IPDAdmission; advance: any } | null) => void;
-  receiptPageSize: "A6" | "A7" | "A4";
-  setReceiptPageSize: (size: "A6" | "A7" | "A4") => void;
+  receiptPageSize: "A6" | "A4";
+  setReceiptPageSize: (size: "A6" | "A4") => void;
   hospitalConfig: any;
   onClose: () => void;
   onOpenEditReceipt: (patient: IPDAdmission, advance: any) => void;
   onOpenRecordPayment: (patient: IPDAdmission) => void;
 }
 
-export function IpdPrintReceiptModal({
-  data,
-  setData,
-  receiptPageSize,
-  setReceiptPageSize,
-  hospitalConfig,
-  onClose,
-  onOpenEditReceipt,
-  onOpenRecordPayment,
-}: IpdPrintReceiptModalProps) {
+const receiptCss = `
+  * { box-sizing: border-box; }
+  .ipd-receipt-paper { width: 100%; background: #fff; color: #182230; border: 1px solid #cbd5e1; border-radius: 12px; padding: 23px 25px 19px; font: 12px/1.35 Arial, sans-serif; }
+  .ipd-receipt-brand { display: flex; align-items: center; gap: 10px; padding-bottom: 12px; border-bottom: 2px solid #176b55; }
+  .ipd-receipt-logo { width: 38px; height: 38px; object-fit: contain; }
+  .ipd-receipt-hospital { font-size: 16px; line-height: 1.15; font-weight: 800; text-transform: uppercase; letter-spacing: -.02em; }
+  .ipd-receipt-address { margin-top: 3px; color: #5b6b7a; font-size: 10px; }
+  .ipd-receipt-title { display: flex; justify-content: space-between; align-items: end; gap: 8px; margin: 14px 0 12px; }
+  .ipd-receipt-title h2 { margin: 0; color: #176b55; font-size: 15px; text-transform: uppercase; letter-spacing: .07em; }
+  .ipd-receipt-date { color: #475569; font-size: 11px; white-space: nowrap; }
+  .ipd-receipt-meta { display: flex; gap: 10px; justify-content: space-between; padding: 9px 11px; border-radius: 7px; background: #f1f5f4; }
+  .ipd-receipt-label { display: block; margin-bottom: 2px; color: #64748b; font-size: 10px; }
+  .ipd-receipt-meta strong, .ipd-receipt-grid strong { overflow-wrap: anywhere; }
+  .ipd-receipt-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 10px 13px; padding: 14px 0; }
+  .ipd-receipt-grid .wide { grid-column: 1 / -1; }
+  .ipd-receipt-amount { display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 13px 14px; border: 1px solid #b6d6ca; border-radius: 8px; background: #eff8f3; }
+  .ipd-receipt-amount strong { color: #145c48; font-size: 22px; white-space: nowrap; }
+  .ipd-receipt-words { margin-top: 11px; padding-bottom: 11px; border-bottom: 1px solid #cbd5e1; font-size: 11px; }
+  .ipd-receipt-bottom { display: flex; justify-content: space-between; align-items: end; gap: 15px; min-height: 62px; padding-top: 12px; }
+  .ipd-receipt-sign { min-width: 110px; text-align: center; font-size: 10px; }
+  .ipd-receipt-sign img { display: block; width: auto; height: 32px; max-width: 105px; margin: 0 auto 3px; object-fit: contain; }
+  .ipd-receipt-sign span { display: block; border-top: 1px solid #334155; padding-top: 3px; }
+  @media print { @page { margin: 0; } html, body { margin: 0; background: white; } .ipd-receipt-paper { border: 0; border-radius: 0; box-shadow: none; } }
+`;
+
+export function IpdPrintReceiptModal({ data, setData, receiptPageSize, setReceiptPageSize, hospitalConfig, onClose, onOpenEditReceipt, onOpenRecordPayment }: IpdPrintReceiptModalProps) {
   const pt = data.patient;
   const adv = data.advance;
-  const ptBill = calculateRunningBill(pt);
-  const amountWords = numberToWordsINR(adv.amount || 0);
-  const allPatientAdvances = pt.advances || [];
-  const isGyno = /swati|shillpa|shilpa|gyn/i.test(pt.consultantDoctor || "");
-  const docSig = isGyno ? "/sign1.png" : "/sign.png";
-
-  return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-xs z-50 flex items-center justify-center p-2 sm:p-3 overflow-y-auto">
-      {/* Embedded Print CSS to print receipt matching bill size (A6 / A7 / A4) */}
-      <style
-        dangerouslySetInnerHTML={{
-          __html: `
-        @media print {
-          @page {
-            size: ${receiptPageSize === "A7" ? "74mm 105mm" : receiptPageSize === "A6" ? "105mm 148mm" : "A4 portrait"};
-            margin: ${receiptPageSize === "A7" ? "2mm" : "4mm"};
-          }
-          body * {
-            visibility: hidden !important;
-          }
-          #inpatient-small-receipt, #inpatient-small-receipt * {
-            visibility: visible !important;
-          }
-          #inpatient-small-receipt {
-            position: absolute !important;
-            left: 0 !important;
-            top: 0 !important;
-            width: 100% !important;
-            max-width: 100% !important;
-            margin: 0 !important;
-            padding: ${receiptPageSize === "A7" ? "3mm" : "5mm"} !important;
-            border: 1px solid #000 !important;
-            border-radius: 0 !important;
-            box-shadow: none !important;
-            background: #fff !important;
-            color: #000 !important;
-          }
-          .no-print {
-            display: none !important;
-          }
-        }
-      `,
-        }}
-      />
-
-      <div
-        className={`bg-white rounded-2xl w-full ${
-          receiptPageSize === "A7" ? "max-w-sm" : "max-w-lg"
-        } max-h-[90vh] overflow-y-auto p-3 sm:p-4 shadow-2xl border border-slate-200 space-y-3 print:max-h-none print:overflow-visible print:p-0 print:border-none print:shadow-none`}
-      >
-        {/* Top Navigation & Paper Size Selector */}
-        <div className="no-print space-y-2 pb-2 border-b border-slate-200">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <div className="flex items-center gap-1.5 overflow-x-auto py-0.5">
-              <span className="text-[10px] font-bold text-slate-500 uppercase tracking-wider whitespace-nowrap">
-                Receipts ({allPatientAdvances.length}):
-              </span>
-              {allPatientAdvances.map((item: any, idx: number) => (
-                <button
-                  key={item.id || idx}
-                  type="button"
-                  onClick={() => setData({ patient: pt, advance: item })}
-                  className={`px-2 py-0.5 rounded text-[11px] font-semibold whitespace-nowrap transition cursor-pointer ${
-                    adv.id === item.id
-                      ? "bg-emerald-600 text-white shadow-2xs font-bold"
-                      : "bg-slate-100 text-slate-700 hover:bg-slate-200"
-                  }`}
-                >
-                  #{idx + 1}: ₹{item.amount.toLocaleString("en-IN")}
-                </button>
-              ))}
-            </div>
-
-            {/* Paper Size Selector (Matches Bills A6 / A7 / A4) */}
-            <div className="flex items-center gap-1 bg-slate-100 p-0.5 rounded-lg border border-slate-200">
-              <button
-                type="button"
-                onClick={() => setReceiptPageSize("A6")}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
-                  receiptPageSize === "A6"
-                    ? "bg-white text-emerald-800 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                A6 (Bill Size)
-              </button>
-              <button
-                type="button"
-                onClick={() => setReceiptPageSize("A7")}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
-                  receiptPageSize === "A7"
-                    ? "bg-white text-emerald-800 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                A7 (Pocket)
-              </button>
-              <button
-                type="button"
-                onClick={() => setReceiptPageSize("A4")}
-                className={`px-2 py-0.5 rounded text-[10px] font-bold transition cursor-pointer ${
-                  receiptPageSize === "A4"
-                    ? "bg-white text-emerald-800 shadow-2xs"
-                    : "text-slate-600 hover:text-slate-900"
-                }`}
-              >
-                A4
-              </button>
-            </div>
-          </div>
-
-          <div className="flex items-center justify-between text-[11px] text-slate-500">
-            <span>
-              Selected Paper: <strong>{receiptPageSize} Portrait</strong> (Same as Hospital Bills)
-            </span>
-            <div className="flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={() => onOpenEditReceipt(pt, adv)}
-                className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[11px] font-bold whitespace-nowrap border border-emerald-200 flex items-center gap-1 cursor-pointer"
-                title="Edit amount, mode, or notes of this receipt"
-              >
-                <Pencil className="w-3 h-3" />
-                Edit Receipt
-              </button>
-              <button
-                type="button"
-                onClick={() => onOpenRecordPayment(pt)}
-                className="px-2 py-0.5 bg-emerald-50 hover:bg-emerald-100 text-emerald-700 rounded text-[11px] font-bold whitespace-nowrap border border-emerald-200 cursor-pointer"
-              >
-                + Add Payment
-              </button>
-            </div>
-          </div>
-        </div>
-
-        {/* The Bill-Sized Receipt Container */}
-        {/* The Bill-Sized Receipt Container - Clean B&W Normal Hospital Receipt */}
-        <div
-          id="inpatient-small-receipt"
-          className="border border-black rounded-lg p-5 bg-white space-y-3 text-black shadow-xs font-sans"
-        >
-          {/* Header matching Hospital Standard Receipts */}
-          <div className="text-center pb-2.5 border-b border-black">
-            <div className="flex items-center justify-center gap-2">
-              <img
-                src={hospitalConfig.branding.logoUrl}
-                alt={hospitalConfig.name}
-                className="h-8 w-auto object-contain"
-              />
-              <h2 className="text-base font-black tracking-tight text-black uppercase">
-                {hospitalConfig.legalName || "GANDHI HOSPITAL"}
-              </h2>
-            </div>
-            <p className="text-[11px] text-gray-800 mt-0.5">{hospitalConfig.address.fullFormatted}</p>
-            <p className="text-[10px] text-gray-700 font-mono">Cell: +91 {hospitalConfig.contacts.mobile}</p>
-
-            <div className="inline-block mt-2 px-3 py-0.5 border border-black text-black text-[11px] font-black uppercase tracking-widest">
-              PAYMENT RECEIPT
-            </div>
-          </div>
-
-          {/* Receipt Meta (Receipt No & Date) */}
-          <div className="flex items-center justify-between text-xs font-mono border-b border-black pb-2">
-            <div>
-              <span className="text-gray-700 font-semibold mr-1">Receipt No:</span>
-              <strong className="text-black font-bold font-mono">{adv.receiptNumber || `GNH-REC-${pt.ipdNumber}`}</strong>
-            </div>
-            <div className="text-right">
-              <span className="text-gray-700 font-semibold mr-1">Date:</span>
-              <strong className="text-black font-bold font-mono">
-                {(() => {
-                  const dStr = adv.date || new Date().toISOString().split("T")[0];
-                  try {
-                    const parts = dStr.split("-");
-                    if (parts.length === 3) return `${parts[2]}-${parts[1]}-${parts[0]}`;
-                    return dStr;
-                  } catch {
-                    return dStr;
-                  }
-                })()}
-              </strong>
-            </div>
-          </div>
-
-          {/* Patient Information Grid */}
-          <div className="text-xs border-b border-black pb-2.5 space-y-1.5">
-            <div className="grid grid-cols-12 gap-1">
-              <div className="col-span-3 font-semibold text-gray-700">Patient Name:</div>
-              <div className="col-span-9 font-bold text-black uppercase">{pt.name}</div>
-            </div>
-            <div className="grid grid-cols-12 gap-1 text-[11.5px]">
-              <div className="col-span-3 font-semibold text-gray-700">UHID:</div>
-              <div className="col-span-9 font-mono font-bold text-black">{pt.uhid}</div>
-            </div>
-            <div className="grid grid-cols-12 gap-1 text-[11.5px]">
-              <div className="col-span-3 font-semibold text-gray-700">IPD No:</div>
-              <div className="col-span-9 font-mono font-bold text-black">{pt.ipdNumber}</div>
-            </div>
-            <div className="grid grid-cols-12 gap-1 text-[11.5px]">
-              <div className="col-span-3 font-semibold text-gray-700">Ward &amp; Bed:</div>
-              <div className="col-span-9 font-medium text-black">
-                {pt.ward} ({pt.bedNumber.replace(/^Bed\s*/i, "Bed ")})
-              </div>
-            </div>
-            <div className="grid grid-cols-12 gap-1 text-[11.5px]">
-              <div className="col-span-3 font-semibold text-gray-700">Consultant:</div>
-              <div className="col-span-9 font-semibold text-black">{pt.consultantDoctor}</div>
-            </div>
-          </div>
-
-          {/* Clean Normal Particulars & Amount Table */}
-          <table className="w-full border-collapse border border-black text-xs my-2">
-            <thead>
-              <tr className="border-b border-black bg-gray-100 font-bold text-black">
-                <th className="p-2 text-left border-r border-black">Particulars / Description</th>
-                <th className="p-2 text-center w-28 border-r border-black">Payment Mode</th>
-                <th className="p-2 text-right w-32">Amount (Rs.)</th>
-              </tr>
-            </thead>
-            <tbody>
-              <tr className="border-b border-black">
-                <td className="p-2 text-left border-r border-black">
-                  <div className="font-bold text-black">
-                    {adv.notes?.trim() ? adv.notes : "Inpatient Advance Payment / Deposit"}
-                  </div>
-                  <div className="text-[10.5px] text-gray-600 mt-0.5">
-                    Received towards Inpatient Stay Charges
-                  </div>
-                </td>
-                <td className="p-2 text-center font-bold text-black uppercase border-r border-black font-mono">
-                  {adv.mode || "Cash"}
-                </td>
-                <td className="p-2 text-right font-mono font-bold text-black text-sm">
-                  {Number(adv.amount || 0).toFixed(2)}
-                </td>
-              </tr>
-              <tr className="bg-gray-50/80 font-bold border-t border-black">
-                <td colSpan={2} className="p-2 text-right border-r border-black font-bold">
-                  Total Amount Received:
-                </td>
-                <td className="p-2 text-right font-mono font-bold text-sm">
-                  Rs. {Number(adv.amount || 0).toFixed(2)}
-                </td>
-              </tr>
-            </tbody>
-          </table>
-
-          {/* Amount in Words */}
-          <div className="text-xs py-1 border-b border-black">
-            <span className="font-semibold text-gray-700">Amount in Words: </span>
-            <span className="font-bold text-black italic">
-              Rupees {amountWords} Only
-            </span>
-          </div>
-
-          {/* Signatures & Footer */}
-          <div className="pt-4 flex justify-between items-end text-xs">
-            <div>
-              <span className="text-gray-500 block text-[10px]">Received By:</span>
-              <span className="font-semibold text-black">{adv.receivedBy || "Billing Desk"}</span>
-            </div>
-            <div className="text-center w-40">
-              <img src={docSig} alt="Signature" className="h-8 w-auto object-contain mx-auto mb-1" />
-              <div className="border-t border-black pt-1 font-bold text-black text-[11px]">
-                Authorized Signatory
-              </div>
-            </div>
-          </div>
-
-          <div className="text-center text-[9px] text-gray-500 pt-1.5 border-t border-gray-300">
-            Official computer generated receipt • All disputes subject to Wardha jurisdiction only
-          </div>
-        </div>
-
-        {/* Modal Buttons (no-print) */}
-        <div className="no-print pt-2 flex flex-wrap items-center justify-between gap-2">
-          <button
-            type="button"
-            onClick={onClose}
-            className="px-4 py-2 bg-slate-100 hover:bg-slate-200 text-slate-700 rounded-xl text-xs font-semibold transition cursor-pointer"
-          >
-            Close
-          </button>
-
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => onOpenRecordPayment(pt)}
-              className="px-3 py-2 bg-emerald-50 hover:bg-emerald-100 text-emerald-800 rounded-xl text-xs font-bold border border-emerald-200 flex items-center gap-1.5 transition cursor-pointer"
-            >
-              + Record Next Payment
-            </button>
-            <button
-              type="button"
-              onClick={() => window.print()}
-              className="px-5 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-xl text-xs font-bold shadow flex items-center gap-1.5 transition cursor-pointer"
-            >
-              <Printer className="w-4 h-4" />
-              Print Receipt ({receiptPageSize})
-            </button>
-          </div>
-        </div>
+  const advances = pt.advances || [];
+  const amount = Number(adv.amount || 0);
+  const date = String(adv.date || "");
+  const displayDate = /^\d{4}-\d{2}-\d{2}$/.test(date) ? date.split("-").reverse().join("-") : date || "—";
+  const docSig = /swati|shillpa|shilpa|gyn/i.test(pt.consultantDoctor || "") ? "/sign1.png" : "/sign.png";
+  const printReceipt = () => {
+    const receipt = document.getElementById("inpatient-small-receipt");
+    if (!receipt) return;
+    const printWindow = window.open("", "_blank", "width=800,height=720");
+    if (!printWindow) return;
+    const size = receiptPageSize === "A6" ? "105mm 148mm" : "A4 portrait";
+    const width = receiptPageSize === "A6" ? "105mm" : "170mm";
+    const padding = receiptPageSize === "A6" ? "5mm" : "12mm";
+    printWindow.document.write(`<!doctype html><html><head><meta charset="utf-8"><base href="${window.location.origin}/"><title>Receipt ${String(adv.receiptNumber || pt.ipdNumber).replace(/[<>&"']/g, "")}</title><style>${receiptCss}@page { size: ${size}; margin: 0; } .ipd-receipt-paper { width: ${width}; padding: ${padding}; print-color-adjust: exact; -webkit-print-color-adjust: exact; } ${receiptPageSize === "A6" ? ".ipd-receipt-paper { font-size: 10px; } .ipd-receipt-brand { padding-bottom: 7px; } .ipd-receipt-title { margin: 9px 0; } .ipd-receipt-grid { gap: 6px 10px; padding: 9px 0; } .ipd-receipt-amount { padding: 8px 10px; } .ipd-receipt-bottom { min-height: 48px; padding-top: 7px; }" : ""}</style></head><body>${receipt.outerHTML}<script>window.addEventListener('load',()=>setTimeout(()=>window.print(),250));<\/script></body></html>`);
+    printWindow.document.close();
+  };
+  return <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 sm:p-6" role="presentation">
+    <style dangerouslySetInnerHTML={{ __html: receiptCss }} />
+    <div role="dialog" aria-modal="true" aria-labelledby="ipd-receipt-heading" className="flex max-h-[94vh] w-full max-w-4xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl">
+      <header className="flex items-center justify-between gap-4 border-b border-slate-200 px-5 py-4 sm:px-6">
+        <div className="flex items-center gap-3"><div className="flex h-10 w-10 items-center justify-center rounded-xl bg-emerald-50 text-emerald-700"><ReceiptText size={21} /></div><div><h2 id="ipd-receipt-heading" className="text-lg font-bold text-slate-950">Print payment receipt</h2><p className="text-xs text-slate-500">{pt.name} · IPD {pt.ipdNumber}</p></div></div>
+        <button type="button" onClick={onClose} aria-label="Close print receipt" className="rounded-lg p-2 text-slate-500 hover:bg-slate-100"><X size={20} /></button>
+      </header>
+      <div className="grid min-h-0 overflow-y-auto bg-slate-50 lg:grid-cols-[240px_minmax(0,1fr)]">
+        <aside className="border-b border-slate-200 bg-white p-5 lg:border-b-0 lg:border-r">
+          <p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Receipts ({advances.length})</p>
+          <div className="max-h-44 space-y-1.5 overflow-y-auto lg:max-h-64">{advances.map((item: any, idx: number) => <button key={item.id || idx} type="button" onClick={() => setData({ patient: pt, advance: item })} className={`flex w-full items-center justify-between rounded-lg border px-3 py-2 text-left text-sm ${item === adv || (item.id && adv.id === item.id) ? "border-emerald-600 bg-emerald-50 font-semibold text-emerald-900" : "border-slate-200 text-slate-700 hover:bg-slate-50"}`}><span>Receipt {idx + 1}</span><span>₹{Number(item.amount || 0).toLocaleString("en-IN")}</span></button>)}</div>
+          <div className="mt-5 border-t border-slate-200 pt-4"><p className="mb-2 text-xs font-bold uppercase tracking-wide text-slate-500">Paper size</p><div className="grid grid-cols-2 gap-2">{(["A6", "A4"] as const).map(size => <button key={size} type="button" onClick={() => setReceiptPageSize(size)} aria-pressed={receiptPageSize === size} className={`rounded-lg border px-3 py-2 text-sm font-semibold ${receiptPageSize === size ? "border-emerald-700 bg-emerald-50 text-emerald-800" : "border-slate-200 bg-white text-slate-600 hover:bg-slate-50"}`}>{size}</button>)}</div><p className="mt-2 text-xs text-slate-500">{receiptPageSize === "A6" ? "Small receipt sheet" : "Full A4 sheet"}</p></div>
+          <div className="mt-5 space-y-2 border-t border-slate-200 pt-4"><button type="button" onClick={() => onOpenEditReceipt(pt, adv)} className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Pencil size={15} /> Edit receipt</button><button type="button" onClick={() => onOpenRecordPayment(pt)} className="flex w-full items-center gap-2 rounded-lg border border-slate-200 px-3 py-2 text-sm font-medium text-slate-700 hover:bg-slate-50"><Plus size={15} /> Add payment</button></div>
+        </aside>
+        <div className="min-w-0 p-4 sm:p-6"><div className="mx-auto max-w-lg"><p className="mb-2 text-xs font-semibold uppercase tracking-wide text-slate-500">Receipt preview</p><div id="inpatient-small-receipt" className="ipd-receipt-paper shadow-sm"><div className="ipd-receipt-brand"><img className="ipd-receipt-logo" src={hospitalConfig.branding.logoUrl} alt="" /><div><div className="ipd-receipt-hospital">{hospitalConfig.legalName || hospitalConfig.name}</div><div className="ipd-receipt-address">{hospitalConfig.address.fullFormatted} · {hospitalConfig.contacts.mobile}</div></div></div><div className="ipd-receipt-title"><h2>Payment receipt</h2><div className="ipd-receipt-date">{displayDate}</div></div><div className="ipd-receipt-meta"><div><span className="ipd-receipt-label">Receipt number</span><strong>{adv.receiptNumber || `GNH-REC-${pt.ipdNumber}`}</strong></div><div style={{ textAlign: "right" }}><span className="ipd-receipt-label">Payment mode</span><strong>{adv.mode || "Cash"}</strong></div></div><div className="ipd-receipt-grid"><div><span className="ipd-receipt-label">Patient</span><strong>{pt.name}</strong></div><div><span className="ipd-receipt-label">UHID / IPD</span><strong>{pt.uhid || "—"} / {pt.ipdNumber}</strong></div><div><span className="ipd-receipt-label">Ward and bed</span><strong>{pt.ward || "—"} · {pt.bedNumber || "—"}</strong></div><div><span className="ipd-receipt-label">Consultant</span><strong>{pt.consultantDoctor || "—"}</strong></div><div className="wide"><span className="ipd-receipt-label">Received for</span><strong>{adv.notes?.trim() || "Inpatient stay payment"}</strong></div></div><div className="ipd-receipt-amount"><span>Amount received</span><strong>₹{amount.toLocaleString("en-IN", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}</strong></div><div className="ipd-receipt-words"><span className="ipd-receipt-label">Amount in words</span><strong>{numberToWordsINR(amount)}</strong></div><div className="ipd-receipt-bottom"><div><span className="ipd-receipt-label">Received by</span><strong>{adv.receivedBy || "Billing Desk"}</strong></div><div className="ipd-receipt-sign"><img src={docSig} alt="" /><span>Authorized signatory</span></div></div></div></div></div>
       </div>
+      <footer className="flex items-center justify-between gap-2 border-t border-slate-200 bg-white px-5 py-4 sm:px-6"><button type="button" onClick={onClose} className="rounded-lg border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-50">Close</button><button type="button" onClick={printReceipt} className="inline-flex items-center gap-2 rounded-lg bg-emerald-700 px-5 py-2 text-sm font-semibold text-white hover:bg-emerald-800"><Printer size={17} /> Print {receiptPageSize} receipt</button></footer>
     </div>
-  );
+  </div>;
 }
-

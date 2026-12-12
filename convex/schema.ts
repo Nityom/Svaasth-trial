@@ -213,6 +213,37 @@ export default defineSchema({
     changed_at: v.number(),
   }).index("by_bill", ["bill_id"]),
 
+  daily_case_manual: defineTable({
+    service_date: v.string(),
+    serial_number: v.string(),
+    patient_name: v.string(),
+    patient_reference: v.optional(v.string()),
+    patient_phone: v.optional(v.string()),
+    patient_age: v.optional(v.string()),
+    patient_sex: v.optional(v.string()),
+    service: v.string(),
+    fees_received: v.number(),
+    receipt_date: v.optional(v.string()),
+    doctor: v.optional(v.string()),
+    branch: v.optional(v.string()),
+    status: v.union(v.literal("ACTIVE"), v.literal("CANCELLED")),
+    created_by: v.string(),
+    created_at: v.number(),
+    updated_at: v.number(),
+  })
+    .index("by_service_date", ["service_date"])
+    .index("by_status", ["status"]),
+
+  daily_case_audit: defineTable({
+    entry_id: v.id("daily_case_manual"),
+    action: v.union(v.literal("CREATED"), v.literal("CORRECTED"), v.literal("CANCELLED")),
+    actor: v.string(),
+    reason: v.optional(v.string()),
+    before: v.optional(v.any()),
+    after: v.optional(v.any()),
+    changed_at: v.number(),
+  }).index("by_entry", ["entry_id"]),
+
   appointments: defineTable({
     name: v.optional(v.string()),
     phone: v.optional(v.string()),

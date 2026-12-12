@@ -21,6 +21,7 @@ import { hospitalConfig } from '@/config/hospital';
 import { getDoctorBadgeStyle } from '@/lib/doctorColors';
 import { billingRegisterEntry, type BillingRegisterEntry } from '@/lib/daily-billing-report';
 import { TodayCollections } from "@/components/sales/TodayCollections";
+import { RevenueDailyCaseRegister } from "@/components/sales/RevenueDailyCaseRegister";
 import { BillingRegisterButton, useBillingRegisterPrint } from '@/components/BillingRegisterPrint';
 
 const convex = new ConvexHttpClient(process.env.NEXT_PUBLIC_CONVEX_URL!);
@@ -661,6 +662,8 @@ export default function SalesReportPage() {
           </div>
         </div>
       </div>
+
+      <RevenueDailyCaseRegister startDate={startDate} endDate={endDate} />
 
       {/* Executive OPD vs IPD Revenue Comparison Matrix */}
       <div className="grid grid-cols-1 lg:grid-cols-3 gap-5 mb-6">

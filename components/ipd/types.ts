@@ -21,7 +21,11 @@ export interface IPDAdmission {
   department: string;
   consultantDoctor: string;
   referredBy?: string;
-  paymentCategory: "Cash" | "TPA / Insurance" | "Ayushman Bharat / MJPJAY" | "Corporate";
+  paymentCategory:
+    | "Cash"
+    | "TPA / Insurance"
+    | "Ayushman Bharat / MJPJAY"
+    | "Corporate";
   ward: string;
   bedNumber: string;
   dailyRate: number;
@@ -131,6 +135,17 @@ export interface WardBedConfigItem {
   beds: string[];
 }
 
+export function getNextIpdNumber(
+  admissions: Pick<IPDAdmission, "ipdNumber">[],
+): string {
+  const highest = admissions.reduce((max, admission) => {
+    const value = admission.ipdNumber?.trim() || "";
+    const match = value.match(/^(?:IPD-\d{4}-)?(\d+)$/i);
+    return match ? Math.max(max, Number(match[1])) : max;
+  }, 0);
+  return String(highest + 1).padStart(3, "0");
+}
+
 export const DEFAULT_WARD_BED_CONFIG: WardBedConfigItem[] = [
   {
     ward: "Room 101",
@@ -183,16 +198,35 @@ export const DEPARTMENTS = [
 
 export interface HospitalChargeItem {
   name: string;
-  category: "Procedure" | "Investigation" | "Consultation" | "Nursing" | "Medicine" | "Bed" | "Other";
+  category:
+    | "Procedure"
+    | "Investigation"
+    | "Consultation"
+    | "Nursing"
+    | "Medicine"
+    | "Bed"
+    | "Other";
   price: number;
 }
 
 export const COMPLETE_IPD_CHARGES_CATALOG: HospitalChargeItem[] = [
   // 1. Day Wise Charges
   { name: "Bed Charges (Special Room 201)", category: "Bed", price: 1800 },
-  { name: "Nursing Charges (Special Room 201)", category: "Nursing", price: 300 },
-  { name: "Consultant Charges (Special Room 201)", category: "Consultation", price: 300 },
-  { name: "Assistant Doctor Charges (Special Room 201)", category: "Consultation", price: 0 },
+  {
+    name: "Nursing Charges (Special Room 201)",
+    category: "Nursing",
+    price: 300,
+  },
+  {
+    name: "Consultant Charges (Special Room 201)",
+    category: "Consultation",
+    price: 300,
+  },
+  {
+    name: "Assistant Doctor Charges (Special Room 201)",
+    category: "Consultation",
+    price: 0,
+  },
 
   // 2. Other Particulars
   { name: "AC Charges", category: "Other", price: 1000 },
@@ -271,23 +305,91 @@ export const COMPLETE_IPD_CHARGES_CATALOG: HospitalChargeItem[] = [
 export const DEFAULT_HOSPITAL_CHARGES = COMPLETE_IPD_CHARGES_CATALOG;
 
 export const QUICK_IPD_SUGGESTIONS = [
-  { name: "Dressing / Wound Care", category: "Procedure" as const, price: 500, emoji: "🩹" },
-  { name: "X-Ray / Digital Radiography", category: "Investigation" as const, price: 300, emoji: "🩻" },
-  { name: "Blood Test (CBC)", category: "Investigation" as const, price: 300, emoji: "🩸" },
-  { name: "ECG / Cardiac Trace", category: "Investigation" as const, price: 250, emoji: "📈" },
-  { name: "IV Fluid Infusion", category: "Nursing" as const, price: 250, emoji: "💧" },
-  { name: "Injection Charge", category: "Nursing" as const, price: 150, emoji: "💉" },
-  { name: "OT Charges", category: "Procedure" as const, price: 5000, emoji: "🏥" },
-  { name: "Surgeon Charges", category: "Procedure" as const, price: 10000, emoji: "👨‍⚕️" },
-  { name: "Anaesthesia Charges", category: "Procedure" as const, price: 3500, emoji: "🩺" },
-  { name: "Medicines & Pharmacy", category: "Medicine" as const, price: 500, emoji: "💊" },
-  { name: "Physiotherapy", category: "Procedure" as const, price: 500, emoji: "🏃" },
-  { name: "Stitch Removal", category: "Procedure" as const, price: 250, emoji: "🪡" },
-  { name: "Doctor Round", category: "Consultation" as const, price: 800, emoji: "🩺" },
+  {
+    name: "Dressing / Wound Care",
+    category: "Procedure" as const,
+    price: 500,
+    emoji: "🩹",
+  },
+  {
+    name: "X-Ray / Digital Radiography",
+    category: "Investigation" as const,
+    price: 300,
+    emoji: "🩻",
+  },
+  {
+    name: "Blood Test (CBC)",
+    category: "Investigation" as const,
+    price: 300,
+    emoji: "🩸",
+  },
+  {
+    name: "ECG / Cardiac Trace",
+    category: "Investigation" as const,
+    price: 250,
+    emoji: "📈",
+  },
+  {
+    name: "IV Fluid Infusion",
+    category: "Nursing" as const,
+    price: 250,
+    emoji: "💧",
+  },
+  {
+    name: "Injection Charge",
+    category: "Nursing" as const,
+    price: 150,
+    emoji: "💉",
+  },
+  {
+    name: "OT Charges",
+    category: "Procedure" as const,
+    price: 5000,
+    emoji: "🏥",
+  },
+  {
+    name: "Surgeon Charges",
+    category: "Procedure" as const,
+    price: 10000,
+    emoji: "👨‍⚕️",
+  },
+  {
+    name: "Anaesthesia Charges",
+    category: "Procedure" as const,
+    price: 3500,
+    emoji: "🩺",
+  },
+  {
+    name: "Medicines & Pharmacy",
+    category: "Medicine" as const,
+    price: 500,
+    emoji: "💊",
+  },
+  {
+    name: "Physiotherapy",
+    category: "Procedure" as const,
+    price: 500,
+    emoji: "🏃",
+  },
+  {
+    name: "Stitch Removal",
+    category: "Procedure" as const,
+    price: 250,
+    emoji: "🪡",
+  },
+  {
+    name: "Doctor Round",
+    category: "Consultation" as const,
+    price: 800,
+    emoji: "🩺",
+  },
 ];
 
 // Helper to calculate days between dates (minimum 1 day for admission day billing)
-export function calculateStayDays(admissionDate: string, dischargeDate?: string): number {
+export function calculateStayDays(
+  admissionDate: string,
+  dischargeDate?: string,
+): number {
   if (!admissionDate) return 1;
   const start = new Date(admissionDate);
   const end = dischargeDate ? new Date(dischargeDate) : new Date();
@@ -297,26 +399,53 @@ export function calculateStayDays(admissionDate: string, dischargeDate?: string)
 }
 
 // Running bill calculation helper
-export function calculateRunningBill(admission: IPDAdmission, dischargeDateOverride?: string) {
-  const effectiveDischargeDate = dischargeDateOverride !== undefined ? dischargeDateOverride : admission.dischargeDate;
-  const rawDays = calculateStayDays(admission.admissionDate, effectiveDischargeDate);
+export function calculateRunningBill(
+  admission: IPDAdmission,
+  dischargeDateOverride?: string,
+) {
+  const effectiveDischargeDate =
+    dischargeDateOverride !== undefined
+      ? dischargeDateOverride
+      : admission.dischargeDate;
+  const rawDays = calculateStayDays(
+    admission.admissionDate,
+    effectiveDischargeDate,
+  );
   const days = admission.billableDaysOverride ?? rawDays;
-    // IPD billing is manual: rates are reference data only and are not billed unless
-    // staff explicitly enters a charge (including an override).
-    const bedCharges = admission.bedChargesOverride ?? 0;
+  // IPD billing is manual: rates are reference data only and are not billed unless
+  // staff explicitly enters a charge (including an override).
+  const bedCharges = admission.bedChargesOverride ?? 0;
 
-    const nursingCharges = admission.nursingChargesOverride ?? 0;
+  const nursingCharges = admission.nursingChargesOverride ?? 0;
 
   const rawDocVisits = Math.max(days, (admission.doctorNotes || []).length);
   const doctorVisitsCount = admission.doctorVisitsCountOverride ?? rawDocVisits;
-    const doctorCharges = admission.doctorChargesOverride ?? 0;
+  const doctorCharges = admission.doctorChargesOverride ?? 0;
 
-  const investigationsTotal = (admission.investigations || []).reduce((sum, i) => sum + (Number(i.cost) || 0), 0);
-  const proceduresTotal = (admission.procedures || []).reduce((sum, p) => sum + (Number(p.cost) || 0), 0);
-  const customChargesTotal = (admission.customCharges || []).reduce((sum, c) => sum + (Number(c.amount) || 0), 0);
+  const investigationsTotal = (admission.investigations || []).reduce(
+    (sum, i) => sum + (Number(i.cost) || 0),
+    0,
+  );
+  const proceduresTotal = (admission.procedures || []).reduce(
+    (sum, p) => sum + (Number(p.cost) || 0),
+    0,
+  );
+  const customChargesTotal = (admission.customCharges || []).reduce(
+    (sum, c) => sum + (Number(c.amount) || 0),
+    0,
+  );
 
-  const grossTotal = bedCharges + nursingCharges + doctorCharges + investigationsTotal + proceduresTotal + customChargesTotal;
-  const totalAdvances = (admission.advances || []).reduce((sum, a) => sum + (Number(a.amount) || 0), 0);
+  const grossTotal =
+    bedCharges +
+    nursingCharges +
+    doctorCharges +
+    investigationsTotal +
+    proceduresTotal +
+    customChargesTotal;
+  const totalAdvances = (admission.advances || []).reduce(
+    (sum, a) => sum + (Number(a.amount) || 0),
+    0,
+  );
   const balanceDue = grossTotal - totalAdvances;
 
   return {
@@ -337,18 +466,70 @@ export function calculateRunningBill(admission: IPDAdmission, dischargeDateOverr
 }
 
 export function numberToWordsINR(amount: number): string {
-  const a = ['', 'One ', 'Two ', 'Three ', 'Four ', 'Five ', 'Six ', 'Seven ', 'Eight ', 'Nine ', 'Ten ', 'Eleven ', 'Twelve ', 'Thirteen ', 'Fourteen ', 'Fifteen ', 'Sixteen ', 'Seventeen ', 'Eighteen ', 'Nineteen '];
-  const b = ['', '', 'Twenty', 'Thirty', 'Forty', 'Fifty', 'Sixty', 'Seventy', 'Eighty', 'Ninety'];
+  const a = [
+    "",
+    "One ",
+    "Two ",
+    "Three ",
+    "Four ",
+    "Five ",
+    "Six ",
+    "Seven ",
+    "Eight ",
+    "Nine ",
+    "Ten ",
+    "Eleven ",
+    "Twelve ",
+    "Thirteen ",
+    "Fourteen ",
+    "Fifteen ",
+    "Sixteen ",
+    "Seventeen ",
+    "Eighteen ",
+    "Nineteen ",
+  ];
+  const b = [
+    "",
+    "",
+    "Twenty",
+    "Thirty",
+    "Forty",
+    "Fifty",
+    "Sixty",
+    "Seventy",
+    "Eighty",
+    "Ninety",
+  ];
   const num = Math.floor(Math.abs(amount));
-  if (num === 0) return 'Rupees Zero Only';
+  if (num === 0) return "Rupees Zero Only";
 
   function inWords(n: number): string {
     if (n < 20) return a[n];
-    if (n < 100) return b[Math.floor(n / 10)] + (n % 10 !== 0 ? ' ' + a[n % 10] : ' ');
-    if (n < 1000) return a[Math.floor(n / 100)] + 'Hundred ' + (n % 100 !== 0 ? inWords(n % 100) : '');
-    if (n < 100000) return inWords(Math.floor(n / 1000)) + 'Thousand ' + (n % 1000 !== 0 ? inWords(n % 1000) : '');
-    if (n < 10000000) return inWords(Math.floor(n / 100000)) + 'Lakh ' + (n % 100000 !== 0 ? inWords(n % 100000) : '');
-    return inWords(Math.floor(n / 10000000)) + 'Crore ' + (n % 10000000 !== 0 ? inWords(n % 10000000) : '');
+    if (n < 100)
+      return b[Math.floor(n / 10)] + (n % 10 !== 0 ? " " + a[n % 10] : " ");
+    if (n < 1000)
+      return (
+        a[Math.floor(n / 100)] +
+        "Hundred " +
+        (n % 100 !== 0 ? inWords(n % 100) : "")
+      );
+    if (n < 100000)
+      return (
+        inWords(Math.floor(n / 1000)) +
+        "Thousand " +
+        (n % 1000 !== 0 ? inWords(n % 1000) : "")
+      );
+    if (n < 10000000)
+      return (
+        inWords(Math.floor(n / 100000)) +
+        "Lakh " +
+        (n % 100000 !== 0 ? inWords(n % 100000) : "")
+      );
+    return (
+      inWords(Math.floor(n / 10000000)) +
+      "Crore " +
+      (n % 10000000 !== 0 ? inWords(n % 10000000) : "")
+    );
   }
-  return 'Rupees ' + inWords(num).trim() + ' Only';
+  return "Rupees " + inWords(num).trim() + " Only";
 }

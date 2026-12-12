@@ -1,7 +1,7 @@
 "use client";
 
 import React from "react";
-import { X, Users, Bed, IndianRupee, Stethoscope, ClipboardCheck, Save } from "lucide-react";
+import { BedDouble, Save, X } from "lucide-react";
 import { WardBedConfigItem, IPDAdmission, DOCTORS, DEPARTMENTS } from "./types";
 
 interface IpdEditAdmissionModalProps {
@@ -28,7 +28,11 @@ interface IpdEditAdmissionModalProps {
     provisionalDiagnosis: string;
     admissionDate: string;
     admissionTime: string;
-    paymentCategory: "Cash" | "TPA / Insurance" | "Ayushman Bharat / MJPJAY" | "Corporate";
+    paymentCategory:
+      | "Cash"
+      | "TPA / Insurance"
+      | "Ayushman Bharat / MJPJAY"
+      | "Corporate";
     status: "Admitted" | "Discharged";
     dischargeDate: string;
     dischargeTime: string;
@@ -42,500 +46,483 @@ interface IpdEditAdmissionModalProps {
   setEditAdmissionForm: React.Dispatch<React.SetStateAction<any>>;
   wardBedConfig: WardBedConfigItem[];
   occupiedBeds: Map<string, IPDAdmission>;
+  onOpenBedConfig: () => void;
   onSave: () => void;
+}
+
+const inputClass =
+  "mt-1 h-11 w-full rounded-lg border border-slate-300 bg-white px-3 text-sm text-slate-900 outline-none focus:border-emerald-700 focus:ring-2 focus:ring-emerald-100";
+const titleCase = (value: string) =>
+  value.replace(/\b\p{L}/gu, (letter) => letter.toLocaleUpperCase());
+
+function Field({
+  label,
+  children,
+  className = "",
+}: {
+  label: string;
+  children: React.ReactNode;
+  className?: string;
+}) {
+  return (
+    <label
+      className={`block min-w-0 text-sm font-medium text-slate-700 ${className}`}
+    >
+      {label}
+      {children}
+    </label>
+  );
 }
 
 export default function IpdEditAdmissionModal({
   isOpen,
   onClose,
-  editAdmissionForm,
+  editAdmissionForm: form,
   setEditAdmissionForm,
   wardBedConfig,
   occupiedBeds,
+  onOpenBedConfig,
   onSave,
 }: IpdEditAdmissionModalProps) {
   if (!isOpen) return null;
 
+  const update = (change: Record<string, unknown>) =>
+    setEditAdmissionForm((current: typeof form) => ({ ...current, ...change }));
+  const currentWard = wardBedConfig.find((ward) => ward.ward === form.ward);
+  const currentBedIsInWard =
+    currentWard?.beds.includes(form.bedNumber) || false;
+
   return (
-    <div className="fixed inset-0 bg-black/60 backdrop-blur-sm z-50 flex items-center justify-center p-3 sm:p-5">
-      <div className="bg-white rounded-2xl max-w-4xl w-full max-h-[94vh] flex flex-col shadow-2xl border border-slate-200 animate-in fade-in zoom-in-95 duration-150">
-        {/* Modal Header */}
-        <div className="p-5 border-b border-slate-100 flex items-center justify-between bg-slate-50 rounded-t-2xl">
+    <div className="fixed inset-0 z-50 flex items-center justify-center bg-slate-950/60 p-3 backdrop-blur-sm sm:p-5">
+      <div
+        role="dialog"
+        aria-modal="true"
+        aria-labelledby="edit-ipd-title"
+        className="flex max-h-[94vh] w-full max-w-3xl flex-col overflow-hidden rounded-2xl border border-slate-200 bg-white shadow-2xl"
+      >
+        <header className="flex items-start justify-between gap-4 border-b border-slate-200 px-5 py-5 sm:px-6">
           <div>
-            <div className="flex items-center gap-2">
-              <span className="px-2 py-0.5 bg-slate-100 text-slate-800 rounded font-mono font-bold text-xs border border-slate-200">
-                {editAdmissionForm.ipdNumber || "IPD"}
+            <div className="mb-2 flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-600">
+              <span className="rounded-md bg-emerald-50 px-2 py-1 text-emerald-800">
+                IPD {form.ipdNumber}
               </span>
-              <span className="px-2 py-0.5 bg-slate-100 text-slate-700 rounded font-mono text-xs border border-slate-200">
-                {editAdmissionForm.uhid}
-              </span>
-              <span className="text-xs font-semibold text-slate-700 bg-slate-100 border border-slate-200 px-2 py-0.5 rounded">
-                Admin Editing Mode
-              </span>
+              <span>UHID {form.uhid}</span>
             </div>
-            <h2 className="text-lg font-black text-slate-900 mt-1">
-              Edit Inpatient Details, Bed & Rates: {editAdmissionForm.name}
+            <h2
+              id="edit-ipd-title"
+              className="text-xl font-bold text-slate-950"
+            >
+              Edit {titleCase(form.name)}
             </h2>
-            <p className="text-xs text-slate-500">
-              Modify ward category, bed number, room & nursing rates, or patient admission/discharge info.
+            <p className="mt-1 text-sm text-slate-500">
+              Update patient details, bed, dates and rates.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
-            className="w-8 h-8 rounded-lg bg-slate-200/80 hover:bg-slate-300 text-slate-700 flex items-center justify-center transition cursor-pointer"
+            aria-label="Close edit admission"
+            className="rounded-lg p-2 text-slate-500 hover:bg-slate-100 hover:text-slate-900"
           >
-            <X className="w-4 h-4" />
+            <X size={20} />
           </button>
-        </div>
+        </header>
 
-        {/* Modal Body */}
-        <div className="p-5 overflow-y-auto flex-1 space-y-5 text-xs">
-          {/* 1. Demographics */}
-          <div>
-            <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-2 flex items-center gap-1.5">
-              <Users className="w-3.5 h-3.5 text-emerald-600" />
-              1. Patient Demographics & Contact
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-4 gap-3 bg-slate-50/70 p-3 rounded-xl border border-slate-200">
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Patient Full Name</label>
+        <div className="min-h-0 flex-1 space-y-6 overflow-y-auto px-5 py-5 sm:px-6">
+          <section>
+            <h3 className="mb-3 text-base font-bold text-slate-950">Patient</h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
+              <Field label="Full name" className="sm:col-span-2">
                 <input
-                  type="text"
-                  value={editAdmissionForm.name}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, name: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white font-bold text-slate-900 text-xs"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Phone Number</label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.phone}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, phone: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white font-mono text-xs"
-                />
-              </div>
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Age</label>
-                  <input
-                    type="text"
-                    value={editAdmissionForm.age}
-                    onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, age: e.target.value })}
-                    className="w-full px-2 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
-                  />
-                </div>
-                <div>
-                  <label className="block text-[11px] font-semibold text-slate-600 mb-1">Sex</label>
-                  <select
-                    value={editAdmissionForm.sex}
-                    onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, sex: e.target.value as any })}
-                    className="w-full px-1.5 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
-                  >
-                    <option value="Male">Male</option>
-                    <option value="Female">Female</option>
-                    <option value="Other">Other</option>
-                  </select>
-                </div>
-              </div>
-              <div className="sm:col-span-4">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Residential Address</label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.address}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, address: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white text-xs"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">UHID / Reference No.</label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.uhid}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, uhid: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold text-slate-900 text-xs"
-                />
-              </div>
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">IPD Number</label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.ipdNumber}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, ipdNumber: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg bg-white font-mono font-bold text-slate-900 text-xs"
-                />
-              </div>
-            </div>
-          </div>
-
-          {/* 2. Ward Category & Bed Selection (Editable) */}
-          <div>
-            <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-2 flex items-center gap-1.5">
-              <Bed className="w-3.5 h-3.5 text-emerald-600" />
-              2. Ward Category & Bed Allocation (Editable)
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-3 bg-slate-50 p-3 rounded-xl border border-slate-200">
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-bold text-slate-700">Ward Category</label>
-                  <button
-                    type="button"
-                    onClick={() => setEditAdmissionForm((prev: any) => ({ ...prev, isCustomWard: !prev.isCustomWard }))}
-                    className="text-[10px] text-emerald-600 hover:text-emerald-800 font-semibold underline cursor-pointer"
-                  >
-                    {editAdmissionForm.isCustomWard ? "Choose Standard" : "+ Custom Ward"}
-                  </button>
-                </div>
-                {editAdmissionForm.isCustomWard ? (
-                  <input
-                    type="text"
-                    value={editAdmissionForm.ward}
-                    onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, ward: e.target.value })}
-                    placeholder="e.g. Special Deluxe, HDU, NICU..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white font-bold text-slate-900"
-                  />
-                ) : (
-                  <select
-                    value={editAdmissionForm.ward}
-                    onChange={(e) => {
-                      const wName = e.target.value;
-                      const conf = wardBedConfig.find((w) => w.ward === wName);
-                      setEditAdmissionForm({
-                        ...editAdmissionForm,
-                        ward: wName,
-                        dailyRate: conf?.dailyRate || editAdmissionForm.dailyRate,
-                      });
-                    }}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white font-medium"
-                  >
-                    {wardBedConfig.map((w) => (
-                      <option key={w.ward} value={w.ward}>
-                        {w.ward} (₹{w.dailyRate}/day)
-                      </option>
-                    ))}
-                  </select>
-                )}
-              </div>
-
-              <div>
-                <div className="flex items-center justify-between mb-1">
-                  <label className="text-[11px] font-bold text-slate-700">Bed Number</label>
-                  <button
-                    type="button"
-                    onClick={() => setEditAdmissionForm((prev: any) => ({ ...prev, isCustomBed: !prev.isCustomBed }))}
-                    className="text-[10px] text-emerald-600 hover:text-emerald-800 font-semibold underline cursor-pointer"
-                  >
-                    {editAdmissionForm.isCustomBed ? "Choose Standard" : "+ Custom Bed ID"}
-                  </button>
-                </div>
-                {editAdmissionForm.isCustomBed ? (
-                  <input
-                    type="text"
-                    value={editAdmissionForm.bedNumber}
-                    onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, bedNumber: e.target.value })}
-                    placeholder="e.g. Bed #204, ICU-05, Extra-1..."
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white font-mono font-bold text-slate-900"
-                  />
-                ) : (
-                  <select
-                    value={editAdmissionForm.bedNumber}
-                    onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, bedNumber: e.target.value })}
-                    className="w-full px-3 py-2 border border-slate-300 rounded-lg text-xs bg-white font-mono font-bold"
-                  >
-                    <option value={editAdmissionForm.bedNumber}>{editAdmissionForm.bedNumber} (Current)</option>
-                    {(() => {
-                      const conf = wardBedConfig.find((w) => w.ward === editAdmissionForm.ward);
-                      return conf?.beds
-                        .filter((b) => b !== editAdmissionForm.bedNumber)
-                        .map((b) => {
-                          const isOcc = occupiedBeds.has(b);
-                          return (
-                            <option key={b} value={b} disabled={isOcc}>
-                              {b} {isOcc ? "— OCCUPIED" : "— VACANT"}
-                            </option>
-                          );
-                        });
-                    })()}
-                  </select>
-                )}
-              </div>
-            </div>
-          </div>
-
-          {/* 3. Charge Rates (Directly Editable by Admin) */}
-          <div>
-            <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-2 flex items-center gap-1.5">
-              <IndianRupee className="w-3.5 h-3.5 text-amber-600" />
-              3. Inpatient Charge Rates (Editable by Admin)
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-amber-50/40 p-3 rounded-xl border border-amber-200">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Room / Bed Rate (₹/day)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={editAdmissionForm.dailyRate}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, dailyRate: Number(e.target.value) })}
-                  className="w-full px-3 py-2 border border-amber-300 rounded-lg text-xs font-mono font-bold text-slate-900 bg-white"
-                />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Daily Nursing Care (₹/day)</label>
-                <input
-                  type="number"
-                  min="0"
-                  value={editAdmissionForm.nursingRatePerDay}
-                  onChange={(e) =>
-                    setEditAdmissionForm({ ...editAdmissionForm, nursingRatePerDay: Number(e.target.value) })
+                  value={form.name}
+                  onChange={(event) =>
+                    update({ name: titleCase(event.target.value) })
                   }
-                  className="w-full px-3 py-2 border border-amber-300 rounded-lg text-xs font-mono font-bold text-slate-900 bg-white"
+                  className={inputClass}
+                  required
                 />
-              </div>
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Doctor Round Fee (₹/visit)</label>
+              </Field>
+              <Field label="Mobile number" className="sm:col-span-2">
+                <input
+                  type="tel"
+                  inputMode="numeric"
+                  value={form.phone}
+                  onChange={(event) =>
+                    update({
+                      phone: event.target.value.replace(/\D/g, "").slice(0, 10),
+                    })
+                  }
+                  className={inputClass}
+                  required
+                />
+              </Field>
+              <Field label="Age">
                 <input
                   type="number"
                   min="0"
-                  value={editAdmissionForm.doctorRatePerVisit}
-                  onChange={(e) =>
-                    setEditAdmissionForm({ ...editAdmissionForm, doctorRatePerVisit: Number(e.target.value) })
-                  }
-                  className="w-full px-3 py-2 border border-amber-300 rounded-lg text-xs font-mono font-bold text-slate-900 bg-white"
+                  max="125"
+                  value={form.age}
+                  onChange={(event) => update({ age: event.target.value })}
+                  className={inputClass}
                 />
-              </div>
-            </div>
-          </div>
-
-          {/* 4. Doctor, Department & Diagnosis */}
-          <div>
-            <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-2 flex items-center gap-1.5">
-              <Stethoscope className="w-3.5 h-3.5 text-emerald-600" />
-              4. Doctor, Clinical Diagnosis & Dates
-            </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-slate-50/70 p-3 rounded-xl border border-slate-200">
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Consultant Doctor</label>
+              </Field>
+              <Field label="Sex">
                 <select
-                  value={editAdmissionForm.consultantDoctor}
-                  onChange={(e) => {
-                    const docObj = DOCTORS.find((d) => d.name === e.target.value);
-                    setEditAdmissionForm({
-                      ...editAdmissionForm,
-                      consultantDoctor: e.target.value,
-                      department: docObj?.specialty || editAdmissionForm.department,
+                  value={form.sex}
+                  onChange={(event) => update({ sex: event.target.value })}
+                  className={inputClass}
+                >
+                  <option>Male</option>
+                  <option>Female</option>
+                  <option>Other</option>
+                </select>
+              </Field>
+              <Field label="UHID">
+                <input
+                  value={form.uhid}
+                  onChange={(event) => update({ uhid: event.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="IPD number">
+                <input
+                  value={form.ipdNumber}
+                  onChange={(event) =>
+                    update({ ipdNumber: event.target.value })
+                  }
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Address" className="sm:col-span-4">
+                <input
+                  value={form.address}
+                  onChange={(event) => update({ address: event.target.value })}
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </section>
+
+          <section className="border-t border-slate-200 pt-5">
+            <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h3 className="text-base font-bold text-slate-950">
+                Bed and admission
+              </h3>
+              <button
+                type="button"
+                onClick={onOpenBedConfig}
+                className="inline-flex items-center gap-1.5 text-sm font-semibold text-emerald-800 hover:text-emerald-950"
+              >
+                <BedDouble size={16} /> Manage wards and beds
+              </button>
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Ward">
+                <select
+                  value={form.ward}
+                  onChange={(event) => {
+                    const ward = wardBedConfig.find(
+                      (item) => item.ward === event.target.value,
+                    );
+                    update({
+                      ward: event.target.value,
+                      bedNumber:
+                        ward?.beds.find((bed) => !occupiedBeds.has(bed)) || "",
+                      dailyRate: ward?.dailyRate ?? form.dailyRate,
+                      isCustomWard: false,
+                      isCustomBed: false,
                     });
                   }}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-medium"
+                  className={inputClass}
                 >
-                  {DOCTORS.map((d) => (
-                    <option key={d.name} value={d.name}>
-                      {d.name} ({d.specialty})
+                  {!currentWard && (
+                    <option value={form.ward}>{form.ward} (current)</option>
+                  )}
+                  {wardBedConfig.map((ward) => (
+                    <option key={ward.ward} value={ward.ward}>
+                      {ward.ward}
                     </option>
                   ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Department</label>
+              </Field>
+              <Field label="Bed">
                 <select
-                  value={editAdmissionForm.department}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, department: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                  value={form.bedNumber}
+                  onChange={(event) =>
+                    update({
+                      bedNumber: event.target.value,
+                      isCustomBed: false,
+                    })
+                  }
+                  className={inputClass}
                 >
-                  {DEPARTMENTS.map((dept) => (
-                    <option key={dept} value={dept}>
-                      {dept}
+                  <option value="" disabled>
+                    Select an available bed
+                  </option>
+                  {!currentBedIsInWard && form.bedNumber && (
+                    <option value={form.bedNumber}>
+                      {form.bedNumber} (current)
                     </option>
-                  ))}
+                  )}
+                  {currentWard?.beds.map((bed) => {
+                    const occupant = occupiedBeds.get(bed);
+                    const isOtherPatient = Boolean(
+                      occupant && occupant.id !== form.id,
+                    );
+                    return (
+                      <option key={bed} value={bed} disabled={isOtherPatient}>
+                        {bed}
+                        {isOtherPatient
+                          ? " · Occupied"
+                          : bed === form.bedNumber
+                            ? " · Current"
+                            : " · Available"}
+                      </option>
+                    );
+                  })}
                 </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Payment Category</label>
-                <select
-                  value={editAdmissionForm.paymentCategory}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, paymentCategory: e.target.value as any })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                >
-                  <option value="Cash">Cash / Self-Pay</option>
-                  <option value="TPA / Insurance">TPA / Mediclaim</option>
-                  <option value="Ayushman Bharat / MJPJAY">Ayushman Bharat / MJPJAY</option>
-                  <option value="Corporate">Corporate Tie-up</option>
-                </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Admission Date</label>
+              </Field>
+              <Field label="Admission date">
                 <input
                   type="date"
-                  value={editAdmissionForm.admissionDate}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, admissionDate: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Admission Time</label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.admissionTime}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, admissionTime: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-semibold text-slate-600 mb-1">Provisional Diagnosis</label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.provisionalDiagnosis}
-                  onChange={(e) =>
-                    setEditAdmissionForm({ ...editAdmissionForm, provisionalDiagnosis: e.target.value })
+                  value={form.admissionDate}
+                  onChange={(event) =>
+                    update({ admissionDate: event.target.value })
                   }
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-medium"
+                  className={inputClass}
                 />
-              </div>
+              </Field>
+              <Field label="Admission time">
+                <input
+                  value={form.admissionTime}
+                  onChange={(event) =>
+                    update({ admissionTime: event.target.value })
+                  }
+                  placeholder="e.g. 12:20 AM"
+                  className={inputClass}
+                />
+              </Field>
             </div>
-          </div>
+          </section>
 
-          {/* 5. Status & Discharge Details (Editable after discharge) */}
-          <div>
-            <h3 className="font-bold text-slate-800 uppercase tracking-wider text-[11px] mb-2 flex items-center gap-1.5">
-              <ClipboardCheck className="w-3.5 h-3.5 text-rose-600" />
-              5. Inpatient Status & Discharge Details (Editable Anytime)
+          <section className="border-t border-slate-200 pt-5">
+            <h3 className="mb-3 text-base font-bold text-slate-950">
+              Care team and diagnosis
             </h3>
-            <div className="grid grid-cols-1 sm:grid-cols-3 gap-3 bg-rose-50/40 p-3.5 rounded-xl border border-rose-200">
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Inpatient Status</label>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <Field label="Consultant doctor">
                 <select
-                  value={editAdmissionForm.status}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, status: e.target.value as any })}
-                  className="w-full px-3 py-1.5 border border-rose-300 rounded-lg text-xs bg-white font-bold text-slate-900"
+                  value={form.consultantDoctor}
+                  onChange={(event) => {
+                    const doctor = DOCTORS.find(
+                      (item) => item.name === event.target.value,
+                    );
+                    update({
+                      consultantDoctor: event.target.value,
+                      department: doctor?.specialty || form.department,
+                    });
+                  }}
+                  className={inputClass}
                 >
-                  <option value="Admitted">Admitted (Active Inpatient)</option>
-                  <option value="Discharged">Discharged</option>
+                  {DOCTORS.map((doctor) => (
+                    <option key={doctor.name} value={doctor.name}>
+                      {doctor.name}
+                    </option>
+                  ))}
                 </select>
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Discharge Date</label>
-                <input
-                  type="date"
-                  value={editAdmissionForm.dischargeDate}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, dischargeDate: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-rose-300 rounded-lg text-xs bg-white font-bold"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Discharge Time</label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.dischargeTime}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, dischargeTime: e.target.value })}
-                  placeholder="e.g. 11:30 AM"
-                  className="w-full px-3 py-1.5 border border-rose-300 rounded-lg text-xs bg-white font-bold"
-                />
-              </div>
-
-              <div className="sm:col-span-3">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Condition at Discharge</label>
+              </Field>
+              <Field label="Department">
                 <select
-                  value={editAdmissionForm.conditionAtDischarge}
-                  onChange={(e) =>
-                    setEditAdmissionForm({ ...editAdmissionForm, conditionAtDischarge: e.target.value })
+                  value={form.department}
+                  onChange={(event) =>
+                    update({ department: event.target.value })
                   }
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
+                  className={inputClass}
                 >
-                  <option value="Cured / Stable">Cured / Stable</option>
-                  <option value="Improved">Improved</option>
-                  <option value="Transferred to Higher Centre">Transferred to Higher Centre</option>
-                  <option value="LAMA (Left Against Medical Advice)">LAMA</option>
+                  {DEPARTMENTS.map((department) => (
+                    <option key={department} value={department}>
+                      {department}
+                    </option>
+                  ))}
                 </select>
-              </div>
-
-              <div className="sm:col-span-3">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Final Diagnosis</label>
+              </Field>
+              <Field label="Provisional diagnosis" className="sm:col-span-2">
                 <input
-                  type="text"
-                  value={editAdmissionForm.finalDiagnosis}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, finalDiagnosis: e.target.value })}
-                  placeholder="Final confirmed clinical diagnosis at discharge"
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-semibold"
+                  value={form.provisionalDiagnosis}
+                  onChange={(event) =>
+                    update({ provisionalDiagnosis: event.target.value })
+                  }
+                  className={inputClass}
                 />
-              </div>
-
-              <div className="sm:col-span-3">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Treatment Given During Stay</label>
-                <textarea
-                  rows={2}
-                  value={editAdmissionForm.treatmentGiven}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, treatmentGiven: e.target.value })}
-                  placeholder="Summary of surgeries, procedures, medications, and treatments given..."
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                />
-              </div>
-
-              <div className="sm:col-span-3">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Discharge Medications (To Continue at Home)
-                </label>
-                <textarea
-                  rows={2}
-                  value={editAdmissionForm.dischargeMeds}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, dischargeMeds: e.target.value })}
-                  placeholder="Medications to continue at home..."
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white font-mono"
-                />
-              </div>
-
-              <div>
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">Next Follow-up Date</label>
-                <input
-                  type="date"
-                  value={editAdmissionForm.followupDate}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, followupDate: e.target.value })}
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                />
-              </div>
-
-              <div className="sm:col-span-2">
-                <label className="block text-[11px] font-bold text-slate-700 mb-1">
-                  Post-Discharge Instructions / Advice
-                </label>
-                <input
-                  type="text"
-                  value={editAdmissionForm.doctorNotes}
-                  onChange={(e) => setEditAdmissionForm({ ...editAdmissionForm, doctorNotes: e.target.value })}
-                  placeholder="e.g. Bed rest 7 days, wound dressing every 2 days, review in OPD"
-                  className="w-full px-3 py-1.5 border border-slate-300 rounded-lg text-xs bg-white"
-                />
-              </div>
+              </Field>
             </div>
-          </div>
+          </section>
+
+          <section className="border-t border-slate-200 pt-5">
+            <h3 className="mb-3 text-base font-bold text-slate-950">
+              Daily rates
+            </h3>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <Field label="Room / bed (₹ per day)">
+                <input
+                  type="number"
+                  min="0"
+                  value={form.dailyRate}
+                  onChange={(event) =>
+                    update({ dailyRate: Number(event.target.value) })
+                  }
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Nursing (₹ per day)">
+                <input
+                  type="number"
+                  min="0"
+                  value={form.nursingRatePerDay}
+                  onChange={(event) =>
+                    update({ nursingRatePerDay: Number(event.target.value) })
+                  }
+                  className={inputClass}
+                />
+              </Field>
+              <Field label="Doctor round (₹ per visit)">
+                <input
+                  type="number"
+                  min="0"
+                  value={form.doctorRatePerVisit}
+                  onChange={(event) =>
+                    update({ doctorRatePerVisit: Number(event.target.value) })
+                  }
+                  className={inputClass}
+                />
+              </Field>
+            </div>
+          </section>
+
+          <section className="border-t border-slate-200 pt-5">
+            <h3 className="mb-3 text-base font-bold text-slate-950">
+              Status and discharge
+            </h3>
+            <Field label="Inpatient status" className="max-w-xs">
+              <select
+                value={form.status}
+                onChange={(event) => update({ status: event.target.value })}
+                className={inputClass}
+              >
+                <option value="Admitted">Admitted</option>
+                <option value="Discharged">Discharged</option>
+              </select>
+            </Field>
+            {form.status === "Discharged" && (
+              <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+                <Field label="Discharge date">
+                  <input
+                    type="date"
+                    value={form.dischargeDate}
+                    onChange={(event) =>
+                      update({ dischargeDate: event.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Discharge time">
+                  <input
+                    value={form.dischargeTime}
+                    onChange={(event) =>
+                      update({ dischargeTime: event.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Condition at discharge">
+                  <select
+                    value={form.conditionAtDischarge}
+                    onChange={(event) =>
+                      update({ conditionAtDischarge: event.target.value })
+                    }
+                    className={inputClass}
+                  >
+                    <option value="Cured / Stable">Cured / Stable</option>
+                    <option value="Improved">Improved</option>
+                    <option value="Transferred to Higher Centre">
+                      Transferred to Higher Centre
+                    </option>
+                    <option value="LAMA (Left Against Medical Advice)">
+                      LAMA
+                    </option>
+                  </select>
+                </Field>
+                <Field label="Follow-up date">
+                  <input
+                    type="date"
+                    value={form.followupDate}
+                    onChange={(event) =>
+                      update({ followupDate: event.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Final diagnosis" className="sm:col-span-2">
+                  <input
+                    value={form.finalDiagnosis}
+                    onChange={(event) =>
+                      update({ finalDiagnosis: event.target.value })
+                    }
+                    className={inputClass}
+                  />
+                </Field>
+                <Field label="Treatment given" className="sm:col-span-2">
+                  <textarea
+                    rows={2}
+                    value={form.treatmentGiven}
+                    onChange={(event) =>
+                      update({ treatmentGiven: event.target.value })
+                    }
+                    className={`${inputClass} h-auto min-h-20 py-2`}
+                  />
+                </Field>
+                <Field label="Discharge medicines" className="sm:col-span-2">
+                  <textarea
+                    rows={2}
+                    value={form.dischargeMeds}
+                    onChange={(event) =>
+                      update({ dischargeMeds: event.target.value })
+                    }
+                    className={`${inputClass} h-auto min-h-20 py-2`}
+                  />
+                </Field>
+                <Field label="Discharge advice" className="sm:col-span-2">
+                  <textarea
+                    rows={2}
+                    value={form.doctorNotes}
+                    onChange={(event) =>
+                      update({ doctorNotes: event.target.value })
+                    }
+                    className={`${inputClass} h-auto min-h-20 py-2`}
+                  />
+                </Field>
+              </div>
+            )}
+          </section>
         </div>
 
-        {/* Modal Footer */}
-        <div className="p-4 border-t border-slate-100 flex items-center justify-end gap-3 bg-slate-50 rounded-b-2xl">
+        <footer className="flex items-center justify-end gap-2 border-t border-slate-200 bg-white px-5 py-4 sm:px-6">
           <button
             type="button"
             onClick={onClose}
-            className="px-4 py-2 bg-slate-200 hover:bg-slate-300 text-slate-700 rounded-xl text-xs font-bold transition cursor-pointer"
+            className="h-11 rounded-lg border border-slate-300 px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50"
           >
             Cancel
           </button>
           <button
             type="button"
             onClick={onSave}
-            className="px-4 py-2 bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg text-xs font-semibold shadow-xs transition flex items-center gap-1.5 cursor-pointer"
+            className="inline-flex h-11 items-center gap-2 rounded-lg bg-emerald-700 px-5 text-sm font-semibold text-white hover:bg-emerald-800"
           >
-            <Save className="w-4 h-4" />
-            Save Changes
+            <Save size={17} /> Save changes
           </button>
-        </div>
+        </footer>
       </div>
     </div>
   );
 }
-

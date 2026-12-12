@@ -1,17 +1,15 @@
 "use client";
 
-import React from "react";
 import {
-  Bed,
-  UserPlus,
-  Users,
   Activity,
-  ClipboardCheck,
+  BedDouble,
   CheckCircle2,
-  IndianRupee,
-  ShieldCheck,
-  Layers,
-  Sparkles,
+  ClipboardList,
+  Plus,
+  UserRoundPlus,
+  Users,
+  Wallet,
+  X,
 } from "lucide-react";
 
 interface IpdStats {
@@ -43,179 +41,144 @@ export default function IpdHeaderStats({
 }: IpdHeaderStatsProps) {
   return (
     <div className="space-y-4">
-      {/* HEADER BANNER */}
-      <header className="bg-white rounded-2xl border border-slate-200/90 p-5 shadow-xs transition-all">
-        <div className="flex flex-col md:flex-row md:items-center md:justify-between gap-4">
-          <div className="flex items-center gap-3.5">
-            <div className="w-11 h-11 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-700 text-white flex items-center justify-center shadow-md shadow-emerald-500/20">
-              <Bed className="w-6 h-6" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2">
-                <h1 className="text-xl font-bold text-slate-900 tracking-tight">IPD Inpatient Census</h1>
-                
-              </div>
-             
-            </div>
+      <header className="rounded-2xl border border-slate-200 bg-white px-5 py-5 shadow-sm sm:px-7">
+        <div className="flex flex-wrap items-start justify-between gap-5">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-[0.16em] text-emerald-700">
+              Inpatient department
+            </p>
+            <h1 className="mt-1 text-3xl font-bold tracking-tight text-slate-950">
+              IPD cases
+            </h1>
+            <p className="mt-1 text-sm text-slate-500">
+              Manage admissions, beds, care and payments in one place.
+            </p>
           </div>
-
-          {/* Primary View Toggles & Fast Actions */}
-          <div className="flex flex-wrap items-center gap-2">
-            <div className="flex items-center bg-slate-100/90 p-1 rounded-xl border border-slate-200/80">
-              <button
-                type="button"
-                onClick={() => setActiveTab("dashboard")}
-                className={`px-3.5 py-1.5 font-semibold text-xs rounded-lg transition-all flex items-center gap-2 cursor-pointer ${
-                  activeTab === "dashboard"
-                    ? "bg-white text-slate-900 shadow-xs border border-slate-200/60 font-bold"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
-                }`}
-              >
-                <Activity className="w-3.5 h-3.5 text-emerald-600" />
-                Active Inpatients ({stats.admittedCount})
-              </button>
-
-              <button
-                type="button"
-                onClick={() => setActiveTab("history")}
-                className={`px-3.5 py-1.5 font-semibold text-xs rounded-lg transition-all flex items-center gap-2 cursor-pointer ${
-                  activeTab === "history"
-                    ? "bg-white text-slate-900 shadow-xs border border-slate-200/60 font-bold"
-                    : "text-slate-600 hover:text-slate-900 hover:bg-slate-200/50"
-                }`}
-              >
-                <ClipboardCheck className="w-3.5 h-3.5 text-slate-500" />
-                Discharged Archive ({stats.dischargedCount})
-              </button>
-            </div>
-
-            {/* Quick Action: Select from OPD */}
+          <div className="flex flex-wrap gap-2">
             <button
               type="button"
               onClick={onOpenOpdModal}
-              className="px-3.5 py-2 font-semibold text-xs rounded-xl transition-all flex items-center gap-1.5 bg-white hover:bg-slate-50 text-slate-700 border border-slate-300 shadow-2xs cursor-pointer hover:border-slate-400"
-              title="Admit a registered OPD patient directly into IPD"
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl border border-slate-300 bg-white px-4 text-sm font-semibold text-slate-700 hover:bg-slate-50 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-600"
             >
-              <Users className="w-4 h-4 text-emerald-600" />
-              Import from OPD
+              <UserRoundPlus size={17} /> From OPD
             </button>
-
-            {/* Action: New Admission */}
             <button
               type="button"
               onClick={() => setActiveTab("admit")}
-              className={`px-4 py-2 font-semibold text-xs rounded-xl transition-all flex items-center gap-1.5 cursor-pointer shadow-sm ${
-                activeTab === "admit"
-                  ? "bg-emerald-700 text-white shadow-emerald-700/25 ring-2 ring-emerald-500/30"
-                  : "bg-emerald-600 hover:bg-emerald-700 text-white shadow-emerald-600/20"
-              }`}
+              className="inline-flex min-h-11 items-center gap-2 rounded-xl bg-emerald-700 px-4 text-sm font-semibold text-white shadow-sm hover:bg-emerald-800 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-emerald-700"
             >
-              <UserPlus className="w-4 h-4" />
-              + New Admission
+              <Plus size={18} /> New admission
             </button>
           </div>
         </div>
+        <nav
+          aria-label="IPD sections"
+          className="mt-5 flex flex-wrap gap-1 border-t border-slate-100 pt-4"
+        >
+          {(
+            [
+              {
+                key: "dashboard",
+                label: "Active cases",
+                icon: Activity,
+                count: stats.admittedCount,
+              },
+              {
+                key: "history",
+                label: "Discharged",
+                icon: ClipboardList,
+                count: stats.dischargedCount,
+              },
+              {
+                key: "admit",
+                label: "Admission form",
+                icon: Users,
+                count: null,
+              },
+            ] as const
+          ).map(({ key, label, icon: Icon, count }) => (
+            <button
+              key={key}
+              type="button"
+              aria-current={activeTab === key ? "page" : undefined}
+              onClick={() => setActiveTab(key)}
+              className={`inline-flex min-h-10 items-center gap-2 rounded-lg px-3 text-sm font-semibold transition-colors ${activeTab === key ? "bg-emerald-50 text-emerald-900" : "text-slate-600 hover:bg-slate-50 hover:text-slate-900"}`}
+            >
+              <Icon size={16} /> {label}
+              {count !== null && (
+                <span className="rounded-full bg-white px-2 py-0.5 text-xs tabular-nums text-slate-600">
+                  {count}
+                </span>
+              )}
+            </button>
+          ))}
+        </nav>
       </header>
 
-      {/* TOAST NOTIFICATION */}
       {successToast && (
-        <div className="bg-emerald-50 border border-emerald-200 rounded-xl p-3.5 flex items-center justify-between text-emerald-950 shadow-xs animate-in fade-in duration-200">
-          <div className="flex items-center gap-3">
-            <div className="w-7 h-7 rounded-full bg-emerald-600 text-white flex items-center justify-center font-bold shadow-xs">
-              <CheckCircle2 className="w-4 h-4" />
-            </div>
-            <p className="text-xs font-semibold">{successToast}</p>
-          </div>
+        <div
+          role="status"
+          className="flex items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-950"
+        >
+          <span className="inline-flex items-center gap-2">
+            <CheckCircle2 size={18} />
+            {successToast}
+          </span>
           <button
             type="button"
+            aria-label="Dismiss message"
             onClick={() => setSuccessToast(null)}
-            className="text-xs font-medium px-2.5 py-1 bg-white hover:bg-emerald-100/50 text-emerald-800 border border-emerald-200 rounded-lg transition cursor-pointer"
+            className="rounded-lg p-1 hover:bg-emerald-100"
           >
-            Dismiss
+            <X size={17} />
           </button>
         </div>
       )}
 
-      {/* REFINED STATS OVERVIEW CARDS */}
-      <div className="grid grid-cols-2 lg:grid-cols-4 gap-3.5">
-        {/* Admitted Inpatients */}
-        <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Active Inpatients</span>
-            <span className="w-7 h-7 rounded-lg bg-emerald-50 text-emerald-600 flex items-center justify-center">
-              <Users className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="flex items-baseline gap-2 mt-1.5">
-            <p className="text-2xl font-bold font-mono text-slate-900">{stats.admittedCount}</p>
-            <span className="text-xs font-semibold text-slate-400">patients</span>
-          </div>
-          <div className="mt-2.5 flex items-center gap-2">
-            <div className="flex-1 bg-slate-100 rounded-full h-1.5 overflow-hidden">
-              <div
-                className="bg-emerald-500 h-1.5 rounded-full transition-all duration-500"
-                style={{ width: `${Math.min(stats.occupancyPercent, 100)}%` }}
-              />
+      {activeTab === "dashboard" && (
+        <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          {[
+            {
+              label: "Admitted",
+              value: String(stats.admittedCount),
+              detail: "patients in care",
+              icon: Users,
+            },
+            {
+              label: "Available beds",
+              value: `${stats.availableBeds} / ${stats.totalBeds}`,
+              detail: `${stats.occupancyPercent}% occupied`,
+              icon: BedDouble,
+            },
+            {
+              label: "Running charges",
+              value: `₹${stats.totalActiveRevenue.toLocaleString("en-IN")}`,
+              detail: "active cases",
+              icon: Wallet,
+            },
+            {
+              label: "Payments received",
+              value: `₹${stats.totalAdvances.toLocaleString("en-IN")}`,
+              detail: "active cases",
+              icon: CheckCircle2,
+            },
+          ].map(({ label, value, detail, icon: Icon }) => (
+            <div
+              key={label}
+              className="flex items-start justify-between rounded-xl border border-slate-200 bg-white p-4 shadow-sm"
+            >
+              <div>
+                <p className="text-xs font-semibold text-slate-500">{label}</p>
+                <p className="mt-1 text-2xl font-bold tabular-nums tracking-tight text-slate-950">
+                  {value}
+                </p>
+                <p className="mt-1 text-xs text-slate-500">{detail}</p>
+              </div>
+              <Icon size={19} className="text-emerald-700" />
             </div>
-            <span className="text-[10px] font-semibold text-slate-500 tabular-nums">
-              {stats.occupancyPercent}% occupancy
-            </span>
-          </div>
+          ))}
         </div>
-
-        {/* Bed Availability */}
-        <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Bed Availability</span>
-            <span className="w-7 h-7 rounded-lg bg-teal-50 text-teal-600 flex items-center justify-center">
-              <Bed className="w-4 h-4" />
-            </span>
-          </div>
-          <div className="flex items-baseline gap-1 mt-1.5">
-            <p className="text-2xl font-bold font-mono text-slate-900">{stats.availableBeds}</p>
-            <span className="text-sm font-semibold text-slate-400">/ {stats.totalBeds}</span>
-            <span className="ml-auto text-[10px] font-bold px-2 py-0.5 rounded bg-emerald-50 text-emerald-800 border border-emerald-200">
-              {stats.availableBeds > 0 ? "Beds Available" : "Full"}
-            </span>
-          </div>
-          <p className="text-[11px] text-slate-400 mt-2.5 truncate">
-            {stats.availableBeds} vacant for new admission
-          </p>
-        </div>
-
-        {/* Running Stay Charges */}
-        <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Est. Running Bill</span>
-            <span className="w-7 h-7 rounded-lg bg-indigo-50 text-indigo-600 flex items-center justify-center">
-              <IndianRupee className="w-4 h-4" />
-            </span>
-          </div>
-          <p className="text-2xl font-bold font-mono text-slate-900 mt-1.5">
-            ₹{stats.totalActiveRevenue.toLocaleString("en-IN")}
-          </p>
-          <p className="text-[11px] text-slate-400 mt-2.5 truncate">
-            Beds, nursing, consultant & procedures
-          </p>
-        </div>
-
-        {/* Advances Collected */}
-        <div className="bg-white rounded-xl border border-slate-200/90 p-4 shadow-xs relative overflow-hidden">
-          <div className="flex items-center justify-between">
-            <span className="text-[11px] font-bold text-slate-500 uppercase tracking-wider">Advances Deposited</span>
-            <span className="w-7 h-7 rounded-lg bg-amber-50 text-amber-700 flex items-center justify-center">
-              <ShieldCheck className="w-4 h-4" />
-            </span>
-          </div>
-          <p className="text-2xl font-bold font-mono text-slate-900 mt-1.5">
-            ₹{stats.totalAdvances.toLocaleString("en-IN")}
-          </p>
-          <p className="text-[11px] text-slate-400 mt-2.5 truncate">
-            Held in account for discharge adjustment
-          </p>
-        </div>
-      </div>
+      )}
     </div>
   );
 }
-
