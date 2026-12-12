@@ -971,13 +971,12 @@ function PrintPrescriptionContent() {
             max-width: 100% !important;
             height: auto !important;
             max-height: none !important;
-            min-height: ${pageHeightInsideMargins}mm !important;
+            min-height: 0 !important;
             margin: 0 !important;
             padding: 0 !important;
             box-shadow: none !important;
             border: none !important;
-            display: flex !important;
-            flex-direction: column !important;
+            display: block !important;
             box-sizing: border-box !important;
             overflow: visible !important;
             break-inside: auto !important;
@@ -986,9 +985,8 @@ function PrintPrescriptionContent() {
           .sheet-content {
             height: auto !important;
             max-height: none !important;
-            min-height: ${pageHeightInsideMargins}mm !important;
-            display: flex !important;
-            flex-direction: column !important;
+            min-height: 0 !important;
+            display: block !important;
             overflow: visible !important;
             break-inside: auto !important;
           }
@@ -1008,8 +1006,7 @@ function PrintPrescriptionContent() {
           }
 
           .sheet-footer-fixed-bottom {
-            margin-top: auto !important;
-            padding-top: 2mm !important;
+            margin-top: 2mm !important;
             page-break-inside: avoid !important;
             page-break-before: avoid !important;
           }

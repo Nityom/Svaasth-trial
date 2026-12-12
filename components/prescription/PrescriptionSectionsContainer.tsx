@@ -425,24 +425,10 @@ export default function PrescriptionSectionsContainer({ form }: PrescriptionSect
             handleDoctorSelect={form.handleDoctorSelect}
             includeSignature={form.includeSignature}
             setIncludeSignature={form.setIncludeSignature}
-            loading={form.loading}
-            saving={form.saving}
-            isEditMode={form.isEditMode}
-            handlePrintablePrescription={form.handlePrintablePrescription}
-            onEmailPrescription={form.handleOpenEmailModal}
             nextReadyPatientName={form.nextReadyPatient?.name}
             onMoveToNextPatient={form.moveToNextReadyPatient}
             movingToNextPatient={form.movingToNextPatient}
             isOpdVisit={Boolean(form.opdVisitId)}
-            onOpenSaveTemplate={() => {
-              const diag =
-                form.formData.de ||
-                (form.diagnosesList && form.diagnosesList.length > 0
-                  ? form.diagnosesList.map((d: any) => d.diagnosis).filter(Boolean).join(', ')
-                  : '');
-              form.setTemplateNameInput(diag ? `${diag} Protocol` : '');
-              form.setIsSaveTemplateModalOpen(true);
-            }}
           />
         );
       default:
