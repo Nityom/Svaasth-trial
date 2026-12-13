@@ -189,7 +189,7 @@ function PrintPrescriptionContent() {
     });
   };
 
-  const pageTopMargin = includeHeaderFooter ? 50 : 40;
+  const pageTopMargin = includeHeaderFooter ? 50 : 65;
   const pageHeightInsideMargins = a4HeightMm - pageTopMargin - margins.bottom;
 
   const [resolvedSignature, setResolvedSignature] = useState<string>(signatureParam);
