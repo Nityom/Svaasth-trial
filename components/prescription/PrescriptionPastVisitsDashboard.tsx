@@ -460,7 +460,7 @@ export default function PrescriptionPastVisitsDashboard({
                 if (onPrintPastVisit) onPrintPastVisit(activeVisit);
                 else {
                   const visitId = activeVisit._id || activeVisit.id;
-                  if (visitId) window.open(`/print-prescription?id=${encodeURIComponent(String(visitId))}&autoPrint=true`, '_blank');
+                  if (visitId) window.open(`/print-prescription?id=${encodeURIComponent(String(visitId))}&autoPrint=true&headerFooter=false`, '_blank');
                 }
               }}
               disabled={!activeVisit}
