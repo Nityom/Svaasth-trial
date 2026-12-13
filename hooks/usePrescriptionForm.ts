@@ -1463,7 +1463,7 @@ export function usePrescriptionForm() {
     if (!visit) return;
     const visitId = visit._id || visit.id;
     if (visitId) {
-      window.open(`/print-prescription?id=${encodeURIComponent(String(visitId))}&autoPrint=true`, '_blank');
+      window.open(`/print-prescription?id=${encodeURIComponent(String(visitId))}&autoPrint=true&headerFooter=false`, '_blank');
     }
   }, []);
 
@@ -2343,8 +2343,7 @@ export function usePrescriptionForm() {
     setIsPrintModalOpen(false);
 
     const hasSig = includeSignature && (finalEnabledSections ? finalEnabledSections.signature !== false : true);
-    const hasHeaderFooter = finalEnabledSections ? finalEnabledSections.header_footer !== false : true;
-    const printUrl = `/print-prescription?id=${encodeURIComponent(currentId || 'draft')}&autoPrint=true&fromEditor=true&withSignature=${hasSig ? 'true' : 'false'}&headerFooter=${hasHeaderFooter ? 'true' : 'false'}`;
+    const printUrl = `/print-prescription?id=${encodeURIComponent(currentId || 'draft')}&autoPrint=true&fromEditor=true&withSignature=${hasSig ? 'true' : 'false'}&headerFooter=false`;
     if (printWindow) {
       printWindow.location.href = printUrl;
     } else {
