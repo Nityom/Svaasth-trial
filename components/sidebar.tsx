@@ -119,7 +119,7 @@ export function AppSidebar({ children }: { children?: React.ReactNode }): React.
     ...(hospitalConfig.modules.billing ? [{ id: "hospital-billing", title: "OPD & Hospital Billing", url: "/admin/billing", icon: ReceiptText }] : []),
     { id: "daily-case-register", title: "Daily Case Register", url: "/admin/registers/daily-case", icon: ClipboardList },
     ...(hospitalConfig.modules.medicinesCatalog ? [{ id: "medicine-management", title: "Medicine Management", url: "/admin/medicines", icon: Pill }] : []),
-    ...(isAdmin && hospitalConfig.modules.salesReport ? [{ id: "sales-report", title: "Revenue & Collections", url: "/admin/medicines/sales", icon: TrendingUp }] : []),
+    ...(isAdmin && hospitalConfig.modules.salesReport ? [{ id: "sales-report", title: "Revenue", url: "/admin/medicines/sales", icon: TrendingUp }] : []),
     ...(hospitalConfig.modules.installments ? [{ id: "installments", title: "Payment Installments", url: "/admin/installments", icon: CreditCard }] : []),
     ...(isAdmin && hospitalConfig.modules.prescription ? [{ id: "generate-prescription", title: "Generate Prescription", url: "/admin/prescription", icon: FileText }] : []),
     ...(isAdmin && hospitalConfig.modules.clinicalTemplates ? [{ id: "prescription-templates", title: "Clinical Templates", url: "/admin/templates", icon: BookmarkCheck }] : []),
