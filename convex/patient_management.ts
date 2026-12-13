@@ -162,7 +162,7 @@ export const settleBills = mutation({
     reference: v.string(), visitId: v.string(), doctor: v.string(),
     currentBillId: v.optional(v.id('bills')),
     items: v.array(v.object({ description: v.string(), quantity: v.number(), unit_price: v.number(), discount: v.number(), item_type: v.string() })),
-    extraDiscount: v.number(), amount: v.number(), mode: v.string(),
+    extraDiscount: v.number(), amount: v.number(), mode: v.string(), payments: v.optional(v.array(v.object({ mode: v.string(), amount: v.number() }))),
     expectedDues: v.array(v.object({ id: v.id('bills'), due: v.number() })),
   },
   handler: async (ctx, a) => {
@@ -171,6 +171,8 @@ export const settleBills = mutation({
     const visit = await ctx.db.query('opd_queue').withIndex('by_queue_id', q => q.eq('queue_id', a.visitId)).first();
     if (!patient || !visit || visit.uhid !== a.reference) throw new Error('A registered patient and matching OPD visit are required.');
     if (!Number.isFinite(a.amount) || a.amount < 0 || !Number.isFinite(a.extraDiscount) || a.extraDiscount < 0) throw new Error('Enter a valid payment and discount.');
+    const payments = a.payments?.length ? a.payments : a.amount > 0 ? [{ mode: a.mode, amount: a.amount }] : [];
+    if (payments.some(p => !Number.isFinite(p.amount) || p.amount <= 0 || !p.mode.trim()) || Math.round(payments.reduce((sum, p) => sum + p.amount, 0) * 100) !== Math.round(a.amount * 100)) throw new Error('Payment split amounts must be positive and match the amount received.');
     const all = await ctx.db.query('bills').order('desc').collect();
     const patientBills = all.filter(b => b.reference_number === a.reference);
     const prescriptions = await ctx.db.query('prescriptions').withIndex('by_reference', q => q.eq('reference_number', a.reference)).collect();
@@ -206,18 +208,32 @@ export const settleBills = mutation({
     const totalDue = round(targets.reduce((sum, b) => sum + Math.max(0, b.total_amount - b.paid_amount), 0));
     if (a.amount > totalDue) throw new Error('Amount received cannot exceed the total due.');
     let remaining = round(a.amount);
+    const allocations = new Map<string, number>();
     for (const bill of targets) {
       if (remaining <= 0) break;
       const due = round(Math.max(0, bill.total_amount - bill.paid_amount));
       const amount = Math.min(remaining, due);
       if (!amount) continue;
+      allocations.set(String(bill._id), amount);
       await requireBillEncounter(ctx, bill);
-      const txns = await ctx.db.query('payment_transactions').withIndex('by_bill', q => q.eq('bill_id', String(bill._id))).collect();
       const paid = round(bill.paid_amount + amount);
       await ctx.db.patch(bill._id, { paid_amount: paid, balance_amount: round(Math.max(0, bill.total_amount - paid)), payment_status: paid >= bill.total_amount ? 'PAID' : 'PARTIAL' });
-      await ctx.db.insert('payment_transactions', { bill_id: String(bill._id), patient_id: String(patient._id), amount, payment_method: a.mode, payment_date: new Date().toISOString(), receipt_number: `${bill.bill_number || String(bill._id)}-R${txns.length + 1}` });
       remaining = round(remaining - amount);
     }
+    for (const payment of payments) {
+      let paymentRemaining = round(payment.amount);
+      for (const bill of targets) {
+        if (paymentRemaining <= 0) break;
+        const allocated = allocations.get(String(bill._id)) || 0;
+        const txns = await ctx.db.query('payment_transactions').withIndex('by_bill', q => q.eq('bill_id', String(bill._id))).collect();
+        const amount = Math.min(paymentRemaining, allocated);
+        if (amount <= 0) continue;
+        await ctx.db.insert('payment_transactions', { bill_id: String(bill._id), patient_id: String(patient._id), amount, payment_method: payment.mode, payment_date: new Date().toISOString(), receipt_number: `${bill.bill_number || String(bill._id)}-R${txns.length + 1}` });
+        paymentRemaining = round(paymentRemaining - amount);
+        allocations.set(String(bill._id), round(allocated - amount));
+      }
+    }
+    if ([...allocations.values()].some(amount => amount > 0.001)) throw new Error('Payment split could not be applied to the bill balances.');
     return { id: currentId!, billNumber: current.bill_number };
   },
 });

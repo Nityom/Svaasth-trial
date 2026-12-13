@@ -360,6 +360,9 @@ export default function HospitalBillingPage({ initialParams, embedded = false }:
 
   const [opdDiscount, setOpdDiscount] = useState<number>(0);
   const [opdPaymentMode, setOpdPaymentMode] = useState<"Cash" | "UPI" | "Card">("Cash");
+  const [opdSplitPayment, setOpdSplitPayment] = useState(false);
+  const [opdCashAmount, setOpdCashAmount] = useState("");
+  const [opdUpiAmount, setOpdUpiAmount] = useState("");
   const [opdSubmitting, setOpdSubmitting] = useState<boolean>(false);
   const [opdSuccessBill, setOpdSuccessBill] = useState<any>(null);
 
