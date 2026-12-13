@@ -75,18 +75,17 @@ interface PrescriptionData {
   enabled_sections?: Record<string, boolean>;
 }
 
-// The reference layout uses a 1300-unit page: left 115, right 60,
-// header 176 and footer 20. Keep the same proportions on A4 (297 mm high).
+// Match the clinic's prescription print setup on a 1300-unit page and scale it to A4.
 const referencePageHeight = 1300;
 const a4HeightMm = 297;
 const referenceToMm = (value: number) => Math.round((value * a4HeightMm / referencePageHeight) * 10) / 10;
 const defaultPrintMargins = {
-  top: referenceToMm(176),
-  bottom: referenceToMm(20),
-  left: referenceToMm(115),
-  right: referenceToMm(60),
+  top: referenceToMm(110),
+  bottom: referenceToMm(0),
+  left: referenceToMm(90),
+  right: referenceToMm(30),
 };
-const printMarginsStorageKey = 'bhalme_rx_letterhead_margins_v5';
+const printMarginsStorageKey = 'bhalme_rx_letterhead_margins_v6';
 
 const getSignatureSrc = (sig?: string) => {
   if (!sig || typeof sig !== 'string') return '/sign.png';
@@ -1080,7 +1079,8 @@ function PrintPrescriptionContent() {
 
         .prescription-sheet {
           position: relative;
-          font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+          font-family: Helvetica, Arial, sans-serif;
+          font-size: 13px;
           color: #000000;
           background: #ffffff;
           line-height: 1.3;
@@ -1855,7 +1855,7 @@ function PrintPrescriptionContent() {
 
       {/* Buttons & Checkbox Controls (Screen only) */}
       <p className="no-print" style={{ textAlign: 'center', marginTop: '20px', color: '#475569', fontSize: '13px', fontWeight: 600 }}>
-        A4 portrait • Svaasth layout: left 115, right 60, header 176, footer 20 on a 1300-unit page.
+        A4 portrait • Clinic layout: left 90, right 30, header 110, footer 0 on a 1300-unit page.
       </p>
       <div className="no-print" style={{ textAlign: 'center', padding: '24px 0', marginTop: '40px', marginBottom: '60px', display: 'flex', alignItems: 'center', justifyContent: 'center', gap: '14px', flexWrap: 'wrap', position: 'relative', zIndex: 10 }}>
         {/* Header & Footer Toggle Checkbox */}
@@ -1985,7 +1985,7 @@ function PrintPrescriptionContent() {
               setMargins(defaultPrintMargins);
               localStorage.setItem(printMarginsStorageKey, JSON.stringify(defaultPrintMargins));
             }} style={{ padding: '4px 8px', border: '1px solid #cbd5e1', borderRadius: '4px', background: '#f8fafc', fontWeight: 700, cursor: 'pointer' }}>
-              Use Svaasth measurements
+              Use clinic measurements
             </button>
           </div>
 

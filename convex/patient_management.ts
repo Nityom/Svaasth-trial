@@ -69,7 +69,51 @@ export const collect = mutation({
   }
 });
 
-// Bill and prescription changes commit together; existing receipts are never modified.
+export const setBillPaidStatus = mutation({
+  args: { billId: v.id('bills'), reference: v.string(), markPaid: v.boolean(), mode: v.optional(v.string()), reason: v.optional(v.string()) },
+  handler: async (ctx, a) => {
+    const bill = await ctx.db.get(a.billId);
+    if (!bill || bill.reference_number !== a.reference) throw new Error('Bill not found for this patient.');
+    if (bill.prescription_id === 'IPD_DIRECT') throw new Error('Change inpatient payment status from inpatient billing.');
+    const patient = await requireBillEncounter(ctx, bill);
+    const transactions = await ctx.db.query('payment_transactions').withIndex('by_bill', q => q.eq('bill_id', String(bill._id))).collect();
+    if (a.markPaid) {
+      const mode = a.mode?.trim();
+      if (!mode || !['Cash', 'UPI', 'Card', 'Bank Transfer', 'Cheque', 'Other'].includes(mode)) throw new Error('Choose a valid payment mode.');
+      const due = Math.round(Math.max(0, bill.total_amount - bill.paid_amount) * 100) / 100;
+      if (due > 0) {
+        await ctx.db.insert('payment_transactions', { bill_id: String(bill._id), patient_id: String(patient._id), amount: due, payment_method: mode, payment_date: new Date().toISOString(), receipt_number: `${bill.bill_number || String(bill._id)}-R${transactions.length + 1}`, notes: 'Recorded when bill was manually marked paid.' });
+      }
+      await ctx.db.patch(bill._id, { paid_amount: bill.total_amount, balance_amount: 0, payment_status: 'PAID' });
+      return;
+    }
+    const reason = a.reason?.trim();
+    if (!reason) throw new Error('Enter a reason to undo the paid status.');
+    for (const txn of transactions) {
+      if (txn.amount <= 0) continue;
+      const before = { amount: txn.amount, payment_date: txn.payment_date, payment_method: txn.payment_method || '', receipt_number: txn.receipt_number || '', notes: txn.notes || '' };
+      const after = { ...before, amount: 0, notes: `${before.notes}${before.notes ? ' · ' : ''}Voided: ${reason}` };
+      await ctx.db.insert('payment_transaction_audit', { bill_id: String(bill._id), transaction_id: txn._id, action: 'CORRECTED', reason, before, after, changed_at: Date.now() });
+      await ctx.db.patch(txn._id, { amount: 0, notes: after.notes });
+    }
+    await ctx.db.patch(bill._id, { paid_amount: 0, balance_amount: bill.total_amount, payment_status: bill.total_amount === 0 ? 'PAID' : 'PENDING' });
+  }
+});
+
+export const deleteBill = mutation({
+  args: { billId: v.id('bills'), reference: v.string() },
+  handler: async (ctx, a) => {
+    const bill = await ctx.db.get(a.billId);
+    if (!bill || bill.reference_number !== a.reference) throw new Error('Bill not found for this patient.');
+    if (bill.prescription_id === 'IPD_DIRECT') throw new Error('Delete inpatient bills from inpatient billing.');
+    await requireBillEncounter(ctx, bill);
+    const transactions = await ctx.db.query('payment_transactions').withIndex('by_bill', q => q.eq('bill_id', String(bill._id))).collect();
+    for (const txn of transactions) await ctx.db.delete(txn._id);
+    await ctx.db.delete(bill._id);
+  }
+});
+
+// Bill, prescription, and any receipt mode corrections commit together.
 export const editBill = mutation({
   args: { billId: v.id('bills'), reference: v.string(), expected: v.any(), items: v.array(v.any()), discount: v.number(), paymentModes: v.optional(v.array(v.object({ transactionId: v.id('payment_transactions'), mode: v.string() }))), paymentCorrectionReason: v.optional(v.string()) },
   handler: async (ctx, a) => {

@@ -28,6 +28,9 @@ async function syncBillInTransaction(ctx: any, rxId: any, rx: any, billing: { pa
     const existing = await ctx.db.query("bills").withIndex("by_prescription", (q: any) => q.eq("prescription_id", String(rxId))).first();
     if (existing) {
         if (existing.reference_number !== rx.reference_number) throw new Error("The existing bill belongs to another patient.");
+        // A paid bill is finalized. Saving later clinical prescription edits must not
+        // rewrite its charges or create a new balance against an already paid receipt.
+        if (existing.paid_amount >= existing.total_amount) return;
         let oldTreatments = previousRx?.treatment_done || [];
         if (typeof oldTreatments === "string") { try { oldTreatments = JSON.parse(oldTreatments); } catch { throw new Error("Saved procedure data is invalid. Review the bill before updating."); } }
         const names = new Set((Array.isArray(oldTreatments) ? oldTreatments : []).map((t: any) => String(t.description || '').trim().toLowerCase()));
@@ -40,7 +43,13 @@ async function syncBillInTransaction(ctx: any, rxId: any, rx: any, billing: { pa
     } else {
         if (rx.opd_visit_id) {
             const other = await ctx.db.query("bills").withIndex("by_prescription", (q: any) => q.eq("prescription_id", `OPD_VISIT:${rx.opd_visit_id}`)).first();
-            if (other) throw new Error("A separate bill already exists for this visit. Review it before saving prescription charges.");
+            if (other) {
+                if (other.reference_number !== rx.reference_number) throw new Error("The existing visit bill belongs to another patient.");
+                // OPD visit bills are managed separately from prescription records.
+                // Save the prescription without creating a duplicate bill or changing
+                // any charges already recorded for this visit.
+                return;
+            }
         }
         const prefix = `GNH-INV-${new Date().getFullYear()}-`;
         const bills = await ctx.db.query("bills").collect();
