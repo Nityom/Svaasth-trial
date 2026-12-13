@@ -113,9 +113,9 @@ export default function PrescriptionPatientBanner({
     <>
       {/* 1. Sleek Minimal Unified Header Card (Sticky below AppTopNav) */}
       <div className="sticky top-[var(--app-topnav-height,65px)] md:top-[var(--app-topnav-height,112px)] z-30 bg-slate-50/95 backdrop-blur-xs pt-2 pb-2 -mt-2 -mx-1 px-1">
-        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sm:p-4 flex flex-col xl:flex-row xl:items-center justify-between gap-4">
+        <div className="bg-white rounded-2xl border border-slate-200/90 shadow-xs p-3.5 sm:p-4 flex flex-col items-stretch gap-3 overflow-hidden">
         {/* Left Section: Avatar + Name + Badges + Gender/Date/Age */}
-        <div className="flex items-center gap-3.5 min-w-0">
+        <div className="flex items-center gap-3.5 min-w-0 w-full">
           <div
             className={`w-11 h-11 rounded-full flex items-center justify-center font-black text-base shrink-0 border ${
               isGynae
@@ -148,7 +148,7 @@ export default function PrescriptionPatientBanner({
                 <Edit2 className="w-3.5 h-3.5" />
               </button>
             </div>
-            <div className="flex flex-wrap items-center gap-2 text-xs font-semibold text-slate-500 mt-0.5">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs font-semibold text-slate-500 mt-0.5">
               <span>{formData.sex === 'Female' ? '♀ Female' : formData.sex === 'Male' ? '♂ Male' : (formData.sex || 'Female')}</span>
               <span>•</span>
               <span>{formatDateDisplay(formData.date) || 'Today'}</span>
@@ -160,30 +160,28 @@ export default function PrescriptionPatientBanner({
                   <span className="font-mono text-[11px] text-slate-600 font-bold">{formData.reference_number}</span>
                 </>
               )}
+              {formattedPhone && (
+                <>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 tabular-nums">
+                    <Phone className="w-3.5 h-3.5 text-slate-400" />{formattedPhone}
+                  </span>
+                </>
+              )}
+              {formData.email && (
+                <>
+                  <span>•</span>
+                  <span className="inline-flex items-center gap-1.5 font-medium text-slate-700 min-w-0">
+                    <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" /><span className="truncate">{formData.email}</span>
+                  </span>
+                </>
+              )}
             </div>
           </div>
         </div>
 
-        {/* Middle Section: Phone & Email metadata icons */}
-        {(formattedPhone || formData.email) && (
-          <div className="flex flex-wrap sm:flex-col justify-center gap-1.5 text-xs text-slate-600 border-t xl:border-t-0 xl:border-l xl:border-r border-slate-100 xl:px-5 py-1 xl:py-0 shrink-0">
-            {formattedPhone && (
-              <div className="flex items-center gap-2">
-                <Phone className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="font-medium text-slate-700 tabular-nums">{formattedPhone}</span>
-              </div>
-            )}
-            {formData.email && (
-              <div className="flex items-center gap-2">
-                <Mail className="w-3.5 h-3.5 text-slate-400 shrink-0" />
-                <span className="font-medium text-slate-700 truncate max-w-[200px]">{formData.email}</span>
-              </div>
-            )}
-          </div>
-        )}
-
         {/* Right Section: Visit Date, Doctor Switcher & Drawing Board Button */}
-        <div className="flex flex-wrap items-center gap-2.5 shrink-0 self-start xl:self-center">
+        <div className="flex flex-wrap items-center gap-2.5 w-full border-t border-slate-100 pt-2.5">
           {/* Visit Date Box */}
           <div className="flex items-center gap-2 bg-slate-50 border border-slate-200/80 rounded-xl px-3 py-1.5 shadow-2xs">
             <Calendar className="w-4 h-4 text-emerald-700 shrink-0" />

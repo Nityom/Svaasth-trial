@@ -71,7 +71,7 @@ export const collect = mutation({
 
 // Bill and prescription changes commit together; existing receipts are never modified.
 export const editBill = mutation({
-  args: { billId: v.id('bills'), reference: v.string(), expected: v.any(), items: v.array(v.any()), discount: v.number() },
+  args: { billId: v.id('bills'), reference: v.string(), expected: v.any(), items: v.array(v.any()), discount: v.number(), paymentModes: v.optional(v.array(v.object({ transactionId: v.id('payment_transactions'), mode: v.string() }))), paymentCorrectionReason: v.optional(v.string()) },
   handler: async (ctx, a) => {
     const bill = await ctx.db.get(a.billId);
     if (!bill || bill.reference_number !== a.reference) throw new Error('Bill not found for this patient.');
@@ -125,6 +125,20 @@ export const editBill = mutation({
     }
     const savedItems = items.map(({ _editOriginalIndex, ...entry }: any) => entry);
     await ctx.db.patch(bill._id, { items: savedItems, total_amount: total, discount_amount: a.discount, balance_amount: round(Math.max(0, total - bill.paid_amount)), payment_status: total <= bill.paid_amount ? 'PAID' : bill.paid_amount > 0 ? 'PARTIAL' : 'PENDING' });
+    if (a.paymentModes) {
+      const transactions = await ctx.db.query('payment_transactions').withIndex('by_bill', q => q.eq('bill_id', String(bill._id))).collect();
+      if (a.paymentModes.length !== transactions.length || a.paymentModes.some((entry: any) => !transactions.some(txn => String(txn._id) === String(entry.transactionId)))) throw new Error('Payment history changed. Close the editor and reopen it before changing payment modes.');
+      for (const entry of a.paymentModes) {
+        const txn = transactions.find(row => String(row._id) === String(entry.transactionId));
+        if (!txn || (txn.payment_method || 'Cash') === entry.mode) continue;
+        const reason = a.paymentCorrectionReason?.trim();
+        if (!reason) throw new Error('Enter a reason to change a recorded payment mode.');
+        const before = { amount: txn.amount, payment_date: txn.payment_date, payment_method: txn.payment_method || '', receipt_number: txn.receipt_number || '', notes: txn.notes || '' };
+        const after = { ...before, payment_method: entry.mode };
+        await ctx.db.insert('payment_transaction_audit', { bill_id: String(bill._id), transaction_id: txn._id, action: 'CORRECTED', reason, before, after, changed_at: Date.now() });
+        await ctx.db.patch(txn._id, { payment_method: entry.mode });
+      }
+    }
     return { prescriptionUpdated: !!rx };
   }
 });
