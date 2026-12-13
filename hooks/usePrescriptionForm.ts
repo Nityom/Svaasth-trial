@@ -1336,7 +1336,7 @@ export function usePrescriptionForm() {
 
       const visitDateStr = pastRx.prescription_date || 'past consultation';
       if (isGynaeAutoFill) {
-        showTemplateToast(`Gynae Repeat Visit: Loaded previous prescription into new visit (${todayDate})`);
+        showTemplateToast(`Repeat Visit: Loaded previous prescription into new visit (${todayDate})`);
       } else {
         showTemplateToast(`Loaded records from visit (${visitDateStr}) into new active prescription!`);
       }
